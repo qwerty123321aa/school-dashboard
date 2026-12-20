@@ -1,0 +1,196 @@
+import {initial,days,short,local,add,weekday,label,minute,validDate,validBells,lessons,bells,daily,state,tomorrow} from './calendar.js';
+import {validate,persist,load,restore} from './storage.js';
+
+const $=selector=>document.querySelector(selector);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(action,title,x='',cls='')=>'<button type="button" data-act="'+action+'" data-x="'+esc(x)+'" class="'+cls+'">'+title+'</button>';
+const dateTitle=d=>label(d,{day:'numeric',month:'long'});
+const names={home:'Сегодня',week:'Расписание',bells:'Звонки',settings:'Настройки'};
+const paths={home:'M3 11 12 3l9 8v9H15v-6H9v6H3z',week:'M4 6h16v15H4z M8 3v6m8-6v6M4 11h16',bells:'M4 17l2-3V9a6 6 0 0 1 12 0v5l2 3zM10 20a2 2 0 0 0 4 0',settings:'M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11 M9 3v6m6 0v6m-9 0v6'};
+const icon=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
+let data,loadError;
+try{data=load()}catch(e){data=initial();loadError=e.message}
+let page='home',chosen=local().date,scope='date',signature='',timer,toastTimer,saveForm;
+const app=$('#app'),nav=$('#nav'),sheet=$('#sheet');
+function toast(msg){const el=$('#toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='',3400)}
+function update(fn){const n=structuredClone(data);fn(n);return replace(n)}
+function replace(n){validate(n);persist(n,data);data=n;render();return true}
+function theme(){
+ const light=data.theme==='light'||(data.theme==='system'&&matchMedia('(prefers-color-scheme: light)').matches);
+ const custom=data.theme==='custom',bg=custom?data.background:light?'#f1f4f8':'#000000',ink=custom?data.ink:light?'#14181c':'#f4f6fa',card=custom?data.surface:light?'#ffffff':'#171b21';
+ const lum=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+ const r=document.documentElement;
+ for(const [k,v] of Object.entries({'--fg-a':lum(card)>.45&&lum(data.accent)>.25?'color-mix(in srgb,'+data.accent+' 43%,#101820)':data.accent,'--bg':bg,'--card':card,'--ink':ink,'--a':data.accent,'--on-a':lum(data.accent)>.18?'#000':'#fff','--r':data.round+'px','--pad':data.compact?'11px':'18px'}))r.style.setProperty(k,v);
+ r.style.colorScheme=lum(bg)>.4?'light':'dark';document.querySelector('meta[name=theme-color]').content=bg
+}
+function modal(title,body,handler){
+ sheet.innerHTML='<header><h2>'+esc(title)+'</h2>'+btn('close','Закрыть','','smallbtn')+'</header><form>'+body+'<p class="error" role="alert"></p></form>';
+ saveForm=handler;if(!sheet.open)sheet.showModal()
+}
+function error(e){if(sheet.open)sheet.querySelector('.error').textContent=e.message;else toast(e.message)}
+sheet.onsubmit=e=>{e.preventDefault();try{if(saveForm(new FormData(e.target))!==false)sheet.close()}catch(err){error(err)}};
+const save='<footer><button class="primary" type="submit">Сохранить</button></footer>';
+function confirmAction(title,desc,fn){modal(title,'<p class="hint">'+esc(desc)+'</p><footer><button class="primary">Подтвердить</button></footer>',fn)}
+function colors(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return 'hsl('+h+' 65% 68%)'}
+function row(item,i,interval,selected=false,editable=false){
+ const tag=editable?'button':'div',subject=item?.name??'Добавить предмет',attr=editable?' type="button" data-act="edit" data-x="'+i+'"':'';
+ return '<'+tag+attr+' class="lesson '+(selected?'current':'')+'" style="--subject:'+colors(subject)+'"><span class="num">'+(i<0?'•':i+1)+'</span><span><b>'+esc(subject)+'</b>'+(item?.room?'<small>Каб. '+esc(item.room)+'</small>':'')+'</span><span class="tick">'+esc(interval.replace('-','–'))+'</span></'+tag+'>'
+}
+const labels={before:'До занятий',active:'Сейчас',break:'Перемена',done:'Учебный день завершён',off:'Выходной',holiday:'Каникулы'};
+function home(c,s){
+ const future=!s.next?tomorrow(data,c.date):null;
+ const next=s.next??future?.entry;
+ const title=s.active?.name??({before:'До первого занятия',break:'Перемена',done:'Уроки закончились',off:'Выходной день',holiday:s.holiday?.name||'Каникулы'}[s.kind]);
+ const detail=s.active?((s.active.slot?'Урок '+s.active.slot:'Утреннее занятие')+(s.active.room?' · Каб. '+esc(s.active.room):'')+'<br>'+s.active.start+'–'+s.active.end):s.kind==='break'?'До начала следующего урока':s.kind==='before'?'Начало в '+s.first.start:s.kind==='holiday'?'До '+dateTitle(s.holiday.to)+' включительно':s.kind==='done'?'Последний звонок в '+s.last.end:'Занятий по расписанию нет';
+ const nextLine=next?'<div class="next"><small>Далее'+(future?' · '+dateTitle(future.date):'')+' · '+next.start+'</small><h3>'+esc(next.name)+'</h3></div>':'';
+ const items=s.entries.map(v=>row(v,v.slot-1,v.start+'-'+v.end,v===s.active)).join('');
+ return '<span class="eyebrow">'+days[weekday(c.date)]+'</span><h1>'+dateTitle(c.date)+'</h1><article class="hero"><div class="hero-main"><div><span class="eyebrow"><i class="dot"></i>'+labels[s.kind]+'</span><h2>'+esc(title)+'</h2><p class="minor">'+detail+'</p></div><div class="dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="53"/><circle id="arc" cx="60" cy="60" r="53" pathLength="100" stroke-dasharray="100"/></svg><strong id="count"></strong><small>'+(s.until!==null?'до звонка':'уроков сегодня')+'</small></div></div>'+nextLine+'</article>'+
+ (s.total?'<div class="sectionhead"><h2>Учебный день</h2><small id="remaining"></small></div><div class="card"><div class="spread"><strong>'+s.completed+' из '+s.total+' завершено</strong><span id="percent"></span></div><div class="bar"><i id="progress"></i></div><div class="meter-foot"><span>Осталось уроков: '+(s.total-s.completed)+'</span><span>До '+s.last.end+'</span></div></div>':'')+
+ '<div class="sectionhead"><h2>На сегодня</h2>'+btn('open-today','Изменить','','smallbtn')+'</div><section class="list">'+(items||'<p class="blank">На этот день уроков нет.</p>')+'</section>'
+}
+function dayControls(){
+ const today=local().date,monday=add(chosen,-((weekday(chosen)+6)%7));
+ return '<div class="spread">'+btn('shift','‹ Неделя','-7')+'<input aria-label="Выбрать дату" type="date" id="date" min="2000-01-01" max="2199-12-31" value="'+chosen+'">'+btn('shift','Неделя ›','7')+'</div><div class="chips">'+[0,1,2,3,4,5,6].map(i=>{const d=add(monday,i);return btn('day',short[weekday(d)]+'<br>'+Number(d.slice(-2)),d,(d===chosen?'selected ':'')+(d===today?'today':''))}).join('')+'</div><div class="tools" aria-label="Область редактирования">'+btn('scope','Только эта дата','date',scope==='date'?'selected':'')+btn('scope','Каждую неделю','week',scope==='week'?'selected':'')+'</div>'
+}
+function planner(isBells,c){
+ const w=weekday(chosen),weekly=scope==='week',slots=weekly?data.bells[w]:bells(data,chosen),items=weekly?data.week[w]:lessons(data,chosen);
+ const day=daily(data,chosen),notice=!weekly&&day.kind==='holiday'?'Каникулы · '+esc(day.holiday.name):!weekly&&day.kind==='off'?'Выходной по календарю':'';
+ const title=isBells?'Звонки':'Расписание',secs=c.sec/60;
+ const morning=daily({...data,off:[],holidays:[],dayMode:{},...(weekly?{overrides:{},specialBells:{}}:{})},chosen).entries.find(x=>x.slot===0);
+ const live=chosen===c.date&&!notice&&(!weekly||(!data.specialBells[chosen]&&!data.overrides[chosen]));
+ const list=slots.map((range,i)=>{
+ const [a,b]=range.split('-'),start=minute(a),end=minute(b),active=live&&secs>=start&&secs<end;
+ if(!isBells)return row(items[i],i,range,active,true);
+ const following=slots[i+1]?.split('-')[0],pause=following?minute(following)-end:0;
+ return '<div class="bell '+(active?'current':'')+'"><div class="spread"><b>Урок '+(i+1)+'</b><strong>'+a+'–'+b+'</strong></div><small>'+(end-start)+' мин</small></div>'+(pause?'<div class="bell '+(live&&secs>=end&&secs<minute(following)?'current':'')+'"><div class="spread"><small>Перемена · '+pause+' мин</small><small>'+b+'–'+following+'</small></div></div>':'')
+ }).join('');
+ const override=isBells?data.specialBells[chosen]:data.overrides[chosen];
+ return '<span class="eyebrow">Первая смена</span><h1>'+title+'</h1>'+dayControls()+'<div class="sectionhead"><h2>'+days[w]+'</h2><small>'+(weekly?'Шаблон недели':dateTitle(chosen))+'</small></div>'+(notice?'<p class="hint">'+notice+'</p>':'')+'<div class="list">'+(morning?row(morning,-1,morning.start+'-'+morning.end,live&&secs>=minute(morning.start)&&secs<minute(morning.end)):'')+(list||'<div class="blank">Интервалов пока нет.</div>')+'</div><div class="tools">'+btn('edit-bells',isBells?'Изменить звонки':'Настроить интервалы')+(!weekly?btn('day-mode','Тип дня'):'')+(!weekly&&override?btn('revert','Вернуть шаблон недели'):'')+'</div>'
+}
+function settings(){
+ return '<span class="eyebrow">School Dashboard</span><h1>Настройки</h1><div class="card"><h2>Оформление</h2><p class="hint">Тема, палитра и вид карточек</p>'+btn('design','Настроить внешний вид')+'</div><div class="card"><h2>Учебный календарь</h2><div class="group">'+btn('tab','Редактор уроков','week')+btn('calendar','Каникулы и выходные')+btn('alerts','Уведомления · '+(data.alerts?'включены':'выключены'))+'</div></div><div class="card"><h2>Мои данные</h2><div class="group">'+btn('export','Скачать резервную копию JSON')+btn('import','Импортировать JSON')+btn('backup','Восстановить предыдущее изменение')+btn('reset','Сбросить настройки и расписание','','danger')+'</div><input type="file" hidden id="file" accept=".json,application/json"></div><div class="card"><h2>Приложение</h2><p class="hint">11 класс · Хабаровск · UTC+10</p><p id="offline" class="minor"></p></div>'
+}
+function render(){
+ const c=local(),s=state(data,c);theme();signature=key(c,s);
+ app.innerHTML='<header class="mast"><span class="brand"><img src="./icons/192.png" width="29" height="29" alt="">School Dashboard</span><span class="clock" id="clock">'+c.time+'</span></header>'+(page==='home'?home(c,s):page==='settings'?settings():planner(page==='bells',c));
+ nav.innerHTML=Object.entries(names).map(([k,v])=>btn('tab',icon(k)+v,k,page===k?'here':'')).join('');
+ liveValues(c,s);if(page==='settings')offlineStatus()
+}
+function offlineStatus(){const el=$('#offline');if(el)el.textContent=navigator.serviceWorker?.controller?'Доступно без интернета':swFailed?'Офлайн-копия недоступна. Проверьте соединение и обновите страницу.':'Подготовка офлайн-копии…'}
+function key(c,s){return [c.date,s.kind,s.active?.slot,s.next?.slot,page==='bells'?Math.floor(c.sec/60):''].join('/')}
+function duration(n){n=Math.max(0,Math.floor(n));const m=Math.floor(n/60);return (m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(n%60).padStart(2,'0')}
+function liveValues(c,s){
+ $('#clock').textContent=c.time;if(page!=='home')return;
+ $('#count').textContent=s.until!==null?duration(s.until-c.sec):s.total;
+ const begin=s.active?minute(s.active.start)*60:s.previous?minute(s.previous.end)*60:0;
+ const clamp=x=>Math.min(1,Math.max(0,x));
+ $('#arc').style.strokeDashoffset=s.until!==null?100*clamp((c.sec-begin)/(s.until-begin)):0;
+ if(s.total){const end=minute(s.last.end)*60,first=minute(s.first.start)*60,p=Math.round(100*clamp((c.sec-first)/(end-first)));$('#progress').style.width=p+'%';$('#percent').textContent=p+'%';$('#remaining').textContent=c.sec>=end?'Завершён':'До конца '+Math.ceil((end-c.sec)/60)+' мин'}
+}
+let lastPhase='',swFailed=false;
+function tick(notify=true){
+ const c=local(),s=state(data,c),phase=[c.date,s.kind,s.active?.slot].join('/');
+ if(notify&&lastPhase&&lastPhase!==phase&&data.alerts&&window.Notification?.permission==='granted'&&['active','break','done'].includes(s.kind)){
+ navigator.serviceWorker?.getRegistration().then(r=>r?.showNotification(s.active?.name||labels[s.kind],{body:s.next?'Далее: '+s.next.name+' в '+s.next.start:'Учебный день',icon:'./icons/192.png',tag:'school-bell'})).catch(()=>{})
+ }
+ lastPhase=phase;if(signature!==key(c,s))render();else liveValues(c,s)
+}
+function resume(){clearInterval(timer);if(!document.hidden){tick(false);timer=setInterval(tick,1000)}}
+
+const weekly=()=>scope==='week',wday=()=>weekday(chosen);
+const currentLessons=()=>weekly()?data.week[wday()]:lessons(data,chosen);
+const currentBells=()=>weekly()?data.bells[wday()]:bells(data,chosen);
+function mutableLessons(n){
+ if(weekly())return n.week[wday()];
+ return n.overrides[chosen]??=structuredClone(lessons(n,chosen))
+}
+function putLesson(arr,i,item){while(arr.length<=i)arr.push(null);arr[i]=item}
+function edit(i){
+ const item=currentLessons()[i],subjects=[...new Set([...data.week.flat(),...Object.values(data.overrides).flat()].filter(Boolean).map(v=>v.name))].sort();
+ modal((item?'Изменить':'Добавить')+' урок '+(i+1),'<p class="hint">'+(weekly()?days[wday()]+' · каждую неделю':dateTitle(chosen)+' · только эта дата')+'</p><label>Предмет<input name="name" required maxlength="70" list="subjects" value="'+esc(item?.name)+'"><datalist id="subjects">'+subjects.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></label><label>Кабинет<input name="room" maxlength="40" value="'+esc(item?.room)+'"></label>'+(item?'<div class="tools">'+btn('move','Перенести или обменять',i)+(!weekly()?btn('move-date','На другую дату',i):'')+btn('remove','Убрать урок',i,'danger')+'</div>':'')+save,f=>{
+ const name=f.get('name').trim();if(!name)throw Error('Введите название предмета.');update(n=>putLesson(mutableLessons(n),i,{name,room:f.get('room').trim()}))
+ })
+}
+function move(i){
+ modal('Перенос урока','<p class="hint">'+esc(currentLessons()[i].name)+' · '+(weekly()?days[wday()]:dateTitle(chosen))+'</p><label>Куда переместить<select name="slot" required><option value="">Выберите интервал</option>'+currentBells().map((b,j)=>i===j?'':'<option value="'+j+'">'+(j+1)+'. '+b+' · '+esc(currentLessons()[j]?.name??'Свободно')+'</option>').join('')+'</select></label><p class="hint">Если интервал занят, два урока поменяются местами.</p>'+save,f=>update(n=>{const j=Number(f.get('slot')),arr=mutableLessons(n),item=arr[i];putLesson(arr,i,arr[j]??null);putLesson(arr,j,item)}))
+}
+function moveDate(i){
+ const dest=add(chosen,1);
+ function options(d){return bells(data,d).map((b,j)=>'<option value="'+j+'">'+(j+1)+'. '+b+' · '+esc(lessons(data,d)[j]?.name??'Свободно')+'</option>').join('')}
+ modal('Перенос на другую дату','<p class="hint">'+esc(currentLessons()[i].name)+' · '+dateTitle(chosen)+'</p><label>Дата назначения<input required type="date" name="dest" value="'+dest+'"></label><label>Интервал<select required name="target">'+options(dest)+'</select></label><p class="hint">Занятые уроки поменяются местами. Для выходного сначала задайте учебный день и звонки.</p>'+save,f=>{
+ const d=f.get('dest'),j=Number(f.get('target'));
+ if(d===chosen||!validDate(d))throw Error('Выберите другую дату.');
+ if(!bells(data,d)[j]||daily(data,d).kind==='holiday'||(data.dayMode?.[d]!=='school'&&data.off.includes(weekday(d)))||data.dayMode?.[d]==='off')throw Error('Проверьте тип дня и интервалы звонков на выбранную дату.');
+ update(n=>{const src=mutableLessons(n),dst=n.overrides[d]??=structuredClone(lessons(n,d)),item=src[i];putLesson(src,i,dst[j]??null);putLesson(dst,j,item)})
+ });
+ sheet.querySelector('[name=dest]').onchange=e=>sheet.querySelector('[name=target]').innerHTML=validDate(e.target.value)?options(e.target.value):''
+}
+function bellFields(rows){
+ return rows.map((b,i)=>{const [start,end]=b.split('-');return '<div class="bell-edit"><b>'+(i+1)+'</b><input aria-label="Начало урока '+(i+1)+'" required type="time" name="start" value="'+esc(start)+'"><input aria-label="Конец урока '+(i+1)+'" required type="time" name="end" value="'+esc(end)+'"></div>'}).join('')
+}
+function editBells(){
+ modal('Интервалы звонков','<p class="hint">'+(weekly()?days[wday()]+' · каждую неделю':dateTitle(chosen)+' · только эта дата')+'</p><div id="intervals">'+bellFields(currentBells())+'</div><div class="tools">'+btn('more-bell','+ Интервал')+btn('less-bell','Убрать последний')+'</div><label class="check"><input type="checkbox" name="trim">Убрать уроки, оставшиеся без интервала</label>'+save,f=>{
+ const starts=f.getAll('start'),ends=f.getAll('end'),rows=starts.map((a,i)=>a+'-'+ends[i]);
+ if(!validBells(rows))throw Error('Проверьте порядок времени. Интервалы должны идти по очереди без пересечений.');
+ update(n=>{if(f.has('trim'))mutableLessons(n).splice(rows.length);if(weekly())n.bells[wday()]=rows;else n.specialBells[chosen]=rows})
+ })
+}
+function design(){
+ const opts={dark:'AMOLED',light:'Светлая',system:'Как на телефоне',custom:'Своя палитра'};
+ modal('Оформление','<label>Тема<select name="theme">'+Object.entries(opts).map(([k,v])=>'<option value="'+k+'" '+(data.theme===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+['accent','background','surface','ink'].map((k,i)=>'<label class="spread" '+(i?'data-custom':'')+'>'+['Акцент','Фон','Карточки','Текст'][i]+'<input type="color" name="'+k+'" value="'+data[k]+'"></label>').join('')+'<label>Скругление карточек<input type="range" name="round" min="0" max="36" value="'+data.round+'"></label><label class="check"><input type="checkbox" name="compact" '+(data.compact?'checked':'')+'>Компактные строки</label>'+save,f=>update(n=>{for(const k of ['theme','accent','background','surface','ink'])n[k]=f.get(k);n.round=Number(f.get('round'));n.compact=f.has('compact')}));
+ customFields()
+}
+function customFields(){sheet.querySelectorAll('[data-custom]').forEach(l=>l.hidden=sheet.querySelector('[name=theme]').value!=='custom')}
+function holidayField(h){return '<div class="card vacation"><label>Название<input name="title" maxlength="70" value="'+esc(h.name)+'" placeholder="Каникулы"></label><div class="grid2"><label>С<input type="date" name="from" required value="'+esc(h.from)+'"></label><label>По<input type="date" name="to" required value="'+esc(h.to)+'"></label></div>'+btn('drop-holiday','Удалить период','','smallbtn')+'</div>'}
+function calendar(){
+ modal('Учебный календарь','<h3>Еженедельные выходные</h3><div class="daychecks">'+[1,2,3,4,5,6,0].map(w=>'<label class="check"><input type="checkbox" name="off" value="'+w+'" '+(data.off.includes(w)?'checked':'')+'>'+short[w]+'</label>').join('')+'</div><h3>Каникулы и отдельные выходные</h3><div id="holidays">'+data.holidays.map(holidayField).join('')+'</div>'+btn('add-holiday','+ Период')+save,f=>update(n=>{n.off=f.getAll('off').map(Number);n.holidays=f.getAll('from').map((from,i)=>({from,to:f.getAll('to')[i],name:f.getAll('title')[i].trim()||'Каникулы'}));if(n.holidays.some(h=>h.from>h.to))throw Error('Конец периода раньше начала.')}))
+}
+function exportFile(){const a=document.createElement('a');a.download='school-dashboard-'+local().date+'.json';const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+async function alerts(){
+ if(data.alerts)return update(n=>n.alerts=false);
+ if(!('Notification' in window)||!navigator.serviceWorker?.controller)throw Error('Для уведомлений откройте установленное приложение после загрузки офлайн-копии.');
+ if(await Notification.requestPermission()!=='granted')throw Error('Разрешите уведомления для этого сайта в настройках браузера.');
+ update(n=>n.alerts=true);toast('Уведомления включены, пока приложение открыто')
+}
+function tab(k){page=k;window.scrollTo(0,0);render()}
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('[data-act]');if(!button)return;
+ const {act,x}=button.dataset;
+ try{switch(act){
+ case 'tab':tab(x);break;
+ case 'open-today':chosen=local().date;scope='date';tab('week');break;
+ case 'day':chosen=x;render();break;
+ case 'shift':chosen=add(chosen,Number(x));render();break;
+ case 'scope':scope=x;render();break;
+ case 'edit':edit(Number(x));break;
+ case 'move':move(Number(x));break;
+ case 'move-date':moveDate(Number(x));break;
+ case 'day-mode':modal('Тип дня', '<p class="hint">'+dateTitle(chosen)+'</p><label>Режим<select name="mode">'+Object.entries({auto:'По календарю',school:'Учебный день',off:'Разовый выходной'}).map(([k,v])=>'<option value="'+k+'" '+((data.dayMode?.[chosen]??'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+save,f=>update(n=>{n.dayMode??={};if(f.get('mode')==='auto')delete n.dayMode[chosen];else n.dayMode[chosen]=f.get('mode')}));break;
+ case 'remove':confirmAction('Убрать урок?',esc(currentLessons()[Number(x)].name)+' · '+(weekly()?days[wday()]:dateTitle(chosen)),()=>update(n=>putLesson(mutableLessons(n),Number(x),null)));break;
+ case 'edit-bells':editBells();break;
+ case 'more-bell':{const rows=$('#intervals');if(rows.children.length>=15)throw Error('Максимум 15 интервалов.');rows.insertAdjacentHTML('beforeend',bellFields(['-']));rows.lastElementChild.firstElementChild.textContent=rows.children.length;break}
+ case 'less-bell':$('#intervals').lastElementChild?.remove();break;
+ case 'revert':confirmAction('Вернуть шаблон недели?',dateTitle(chosen)+' снова будет использовать еженедельные '+(page==='bells'?'звонки.':'уроки.'),()=>update(n=>delete (page==='bells'?n.specialBells:n.overrides)[chosen]));break;
+ case 'design':design();break;
+ case 'calendar':calendar();break;
+ case 'add-holiday':$('#holidays').insertAdjacentHTML('beforeend',holidayField({name:'',from:chosen,to:chosen}));break;
+ case 'drop-holiday':button.closest('.vacation').remove();break;
+ case 'alerts':await alerts();break;
+ case 'export':exportFile();break;
+ case 'import':$('#file').click();break;
+ case 'backup':{const old=restore();confirmAction('Восстановить копию?','Вернётся состояние перед последним сохранением.',()=>replace(old));break}
+ case 'reset':confirmAction('Сбросить данные?','Вернутся исходное расписание и оформление. Для долговременной копии сначала скачайте JSON.',()=>replace(initial()));break;
+ case 'close':sheet.close();break;
+ }}catch(err){error(err)}
+});
+document.addEventListener('change',async e=>{
+ if(e.target.id==='date'&&validDate(e.target.value)){chosen=e.target.value;render()}
+ if(e.target.name==='theme')customFields();
+ if(e.target.id==='file'){try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('Файл больше 2 МБ.');const incoming=validate(JSON.parse(await file.text()));confirmAction('Импортировать данные?','Расписание, календарь и оформление будут восстановлены из выбранного файла.',()=>replace(incoming))}catch(err){error(err)}finally{e.target.value=''}}
+});
+window.addEventListener('storage',()=>{try{data=load();if(sheet.open)sheet.close();render()}catch(e){error(e)}});
+document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',resume);
+matchMedia('(prefers-color-scheme: light)').addEventListener('change',theme);
+render();resume();if(loadError)toast(loadError);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{swFailed=true;offlineStatus()});navigator.serviceWorker.addEventListener('controllerchange',offlineStatus)}else {swFailed=true;offlineStatus()}
+
