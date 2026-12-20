@@ -1,5 +1,6 @@
-const prefix='school-dash-'+self.registration.scope+'-', cache=prefix+'v1';
-const files=['./','./index.html','./style.css','./js/app.js','./js/calendar.js','./js/storage.js','./manifest.webmanifest','./icons/192.png','./icons/512.png','./icons/maskable.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(cache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
+const prefix='school-dash-'+self.registration.scope+'-', cache=prefix+'2.0.0';
+const files=['./','./index.html','./style.css','./studio.css','./js/app.js','./js/ui.js','./js/records.js','./js/model.js','./js/studio.js','./js/database.js','./js/calendar.js','./js/storage.js','./manifest.webmanifest','./icons/192.png','./icons/512.png','./icons/maskable.png'];
+files.push('./js/subject-icons.js', ...['algebra.png', 'biology.png', 'book.png', 'chemistry.png', 'civics.png', 'computing.png', 'english.png', 'geography.png', 'geometry.png', 'history.png', 'horizon.png', 'literature.png', 'morning.png', 'pe.png', 'physics.png', 'probability.png', 'project.png', 'psychology.png', 'russian.png', 'safety.png'].map(name=>'./icons/subjects/'+name));
+self.addEventListener('install',event=>event.waitUntil(caches.open(cache).then(c=>c.addAll(files))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;e.respondWith(caches.open(cache).then(async c=>(await c.match(e.request))||(e.request.mode==='navigate'?await c.match('./index.html'):null)||fetch(e.request)))});

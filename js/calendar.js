@@ -20,7 +20,7 @@ export function daily(s,d){
  const mode=s.dayMode?.[d];
  if(mode==='off')return {kind:'off',entries};
  if(mode!=='school'&&(holiday||s.off.includes(w)))return {kind:holiday?'holiday':'off',entries,holiday};
- const morning=w===1?['Разговоры о важном · подъём флага','08:00','08:25']:w===4?['Россия — мои горизонты','08:00','08:20']:null;
+ const morning=Object.hasOwn(s.morningDates??{},d)?s.morningDates[d]:s.morning?s.morning[w]:w===1?['Разговоры о важном · подъём флага','08:00','08:25']:w===4?['Россия — мои горизонты','08:00','08:20']:null;
  if(morning&&(!b.length||minute(b[0].split('-')[0])>=minute(morning[2])))entries.push({name:morning[0],room:'',slot:0,start:morning[1],end:morning[2]});
  lessons(s,d).forEach((item,i)=>{if(item&&b[i]){const [start,end]=b[i].split('-');entries.push({...item,slot:i+1,start,end})}});
  return {kind:entries.length?'school':'off',entries};

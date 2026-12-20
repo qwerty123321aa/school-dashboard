@@ -1,0 +1,172 @@
+import {local,weekday,add,daily,label,minute,days} from './calendar.js';
+import {subjects,progress,due,cards} from './model.js';
+import {esc,btn,icon,heading,section,empty,panel,stat,monthGrid,dateText,fmtMin,tabs,field,select,options,save} from './ui.js';
+import {subjectBadge} from './subject-icons.js';
+import {titles,allSubjects,editor,row,rows,dailyMinutes} from './records.js';
+
+const pages={week:'Календарь',tasks:'Задания',exam:'ЕГЭ',grade:'Дневник',notes:'Заметки',stats:'Аналитика',focus:'Концентрация',goals:'Цели',settings:'Настройки',search:'Поиск',bells:'Звонки',events:'Планировщик'};
+const glyph={grade:'grade',notes:'notes',stats:'stats',focus:'focus',goals:'goals',settings:'settings',events:'week',bells:'bell'};
+const mark=['Ря','Ис','Об','Мб'];
+const today=()=>local().date;
+const monday=d=>add(d,-((weekday(d)+6)%7));
+const byDate=(a,b)=>a.date.localeCompare(b.date);
+const sort=list=>[...list].sort(byDate);
+const addBtn=(kind,title='Добавить')=>btn('create',icon('plus')+esc(title),kind,'add');
+const remain=d=>Math.round((Date.parse(d)-Date.parse(today()))/86400000);
+const showCount=d=>d?(remain(d)>=0?remain(d)+' дн.':'Дата прошла'):'Дата не задана';
+const sub=(r,s)=>r.subject===s;
+const schoolTasks=(list,s)=>list.filter(r=>r.type==='task'&&r.ege&&(!s||sub(r,s)));
+const meter=(pct)=>'<div class="bar"><i style="width:'+(pct??0)+'%"></i></div>';
+function chart(series,max,caption){
+ if(!series.length)return empty('Здесь появится график после первой записи.');
+ const w=320,h=100,dx=series.length===1?0:(w-30)/(series.length-1);
+ const points=series.map((x,i)=>[series.length===1?w/2:15+i*dx,88-72*Math.min(1,x.value/(max||1))]);
+ const line=points.map(p=>p.join(',')).join(' ');
+ return '<figure class="chart"><svg viewBox="0 0 320 100" aria-label="'+esc(caption)+'"><path d="M0 16H320M0 52H320M0 88H320" class="gridline"/><polyline points="'+line+'" class="plot"/>'+points.map(([x,y],i)=>'<circle tabindex="0" role="button" aria-label="'+esc(series[i].info)+'" data-act="chart-point" data-x="'+esc(series[i].info)+'" cx="'+x+'" cy="'+y+'" r="7"/>').join('')+'</svg><figcaption>'+esc(caption)+' · '+esc(series[0].label)+(series.length>1?' — '+esc(series.at(-1).label):'')+'</figcaption><output aria-live="polite">'+esc(series.at(-1).info)+'</output></figure>'
+}
+export function studio(ctx){
+ let calendarView='week',taskView='Список',taskFilter='Открытые',notesFilter='Все',examIndex=null,subjectFilter='',planView='День',statsScope='Неделя',query='',lastPage='';
+ const data=()=>ctx.data(),records=()=>data().records;
+ const of=type=>records().filter(r=>r.type===type);
+ const searchBox=()=>'<input class="searchbox" id="query" type="search" placeholder="Поиск" aria-label="Поиск" value="'+esc(query)+'">';
+ const searchMatches=r=>[r.title,r.subject,r.body,r.category,r.kind].some(x=>x?.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')));
+ const toolbar=(name,values,current)=>'<select class="filter" aria-label="'+esc(name)+'" id="subject-filter">'+options(values,current)+'</select>';
+ const navTo=(k)=>btn('tab',icon(glyph[k]??'week')+'<span>'+pages[k]+'</span>'+icon('arrow'),k,'destination');
+ const dateInput=()=>'<input aria-label="Дата просмотра" type="date" id="date" value="'+ctx.date()+'">';
+ function layout(){
+  return data().layout.map((k,i)=>'<div class="layout-row"><label class="check"><input type="checkbox" name="visible" value="'+k+'" '+(!data().hidden.includes(k)?'checked':'')+'>'+cards[k]+'</label><div>'+btn('card-up','↑',k)+btn('card-down','↓',k)+'</div></div>').join('')
+ }
+ function configure(){
+  ctx.modal('Карточки главной','<div id="layout">'+layout()+'</div>'+save,f=>ctx.update(n=>{n.layout=[...document.querySelectorAll('#layout input')].map(x=>x.value);n.hidden=n.layout.filter(k=>!f.getAll('visible').includes(k))},'Карточки главной'))
+ }
+ function dashboard(legacy,c){
+  const s=data(),all=of('task').filter(r=>!r.done),pending=sort(all.filter(r=>r.date>c.date)).slice(0,3),ep=progress(schoolTasks(records()));
+  const nowTasks=all.filter(r=>r.date===c.date);
+  const d=document.createElement('div');d.innerHTML=legacy;
+  const hero=d.querySelector('.hero'),list=d.querySelector('.list'),day=d.querySelector('.card');
+  const homeCards={
+   lesson:hero.outerHTML,
+   progress:day?section('Учебный день',day.outerHTML,'<small id="remaining"></small>'):'',
+   schedule:section('Расписание на сегодня',list.outerHTML,btn('open-today','Изменить','','textbtn')),
+   tasks:section('Задания на сегодня',rows(nowTasks,'На сегодня заданий нет.'),addBtn('task','Задание')),
+   deadlines:section('Ближайшие сроки',rows(pending,'Предстоящих дедлайнов нет.')+(all.some(r=>due(r))?btn('late-tasks','Просрочено · '+all.filter(r=>due(r)).length,'','warn'):'')),
+   exam:section('Подготовка к ЕГЭ',panel('<div class="spread"><strong>'+ep.done+' из '+ep.total+' выполнено</strong><b>'+ (ep.pct===null?'—':ep.pct+'%')+'</b></div>'+meter(ep.pct)),btn('tab','Предметы','exam','textbtn')),
+   notes:section('Быстрые заметки',rows([...of('note')].reverse().sort((a,b)=>Number(b.star)-Number(a.star)).slice(0,2),'Пока нет заметок.'),addBtn('note','Записать'))
+  };
+  const hour=Number(c.time.slice(0,2)),greet=hour<6?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер';
+  return '<div class="dateline">'+esc(label(c.date,{weekday:'long',day:'numeric',month:'long'}))+'</div>'+heading(greet,'',btn('layout',icon('settings'),'','iconbtn layout-btn'))+s.layout.filter(k=>!s.hidden.includes(k)).map(k=>homeCards[k]).join('')+'<div class="quick">'+btn('tab',icon('focus')+' Фокус','focus')+btn('tab',icon('stats')+' Аналитика','stats')+'</div>'
+ }
+ function tasks(){
+  const all=of('task'),d=ctx.date(),ts=[['Список','Список'],['Календарь','Календарь']];
+  const filtered=sort(all.filter(searchMatches).filter(r=>taskFilter==='Архив'?r.done:!r.done&&(taskFilter==='Просрочено'?due(r):taskFilter==='Сегодня'?r.date===today():taskFilter==='Завтра'?r.date===add(today(),1):true)));
+  return heading('Задания','Школа и подготовка к экзаменам',addBtn('task'))+tabs('task-view',ts,taskView)+searchBox()+'<div class="filters">'+['Открытые','Сегодня','Завтра','Просрочено','Архив'].map(x=>btn('task-filter',x,x,taskFilter===x?'selected':'')).join('')+'</div>'+(taskView==='Календарь'?monthGrid(d,k=>filtered.filter(r=>r.date===k).length,'pick-date')+section(dateText(d),rows(filtered.filter(r=>r.date===d),'На выбранную дату заданий нет.')):rows(filtered,'По этим условиям заданий нет.'))
+ }
+ function exam(){
+  if(examIndex===null)return heading('Подготовка к ЕГЭ','EGEland · четыре предмета')+'<div class="exam-grid">'+subjects.map((s,i)=>{const p=progress(schoolTasks(records(),s));return btn('exam-sub','<span class="monogram tone'+i+'">'+mark[i]+'</span><strong>'+s+'</strong><small>'+p.done+' / '+p.total+' выполнено</small>'+meter(p.pct),i,'course')}).join('')+'</div>'+section('До выпускного',panel('<div class="spread"><b>'+showCount(data().graduation)+'</b>'+btn('graduation',data().graduation?dateText(data().graduation):'Указать дату')+'</div>'));
+  const i=examIndex,s=subjects[i],cfg=data().exam[i],list=schoolTasks(records(),s),p=progress(list),mocks=sort(of('mock').filter(r=>sub(r,s))),series=mocks.map(r=>({label:dateText(r.date),value:r.score,info:dateText(r.date)+' · '+r.score+' из '+(i===3?5:100)}));
+  return btn('exam-back','‹ Все предметы','','textbtn')+heading(s,'EGEland · подготовка',btn('exam-config',icon('settings'),'','iconbtn'))+'<div class="numbers">'+stat('Выполнено',p.done+'/'+p.total)+stat('По плану',p.pct===null?'—':p.pct+'%')+stat('Долги',list.filter(r=>due(r)).length)+'</div>'+section('Экзамен',panel('<div class="spread"><b>'+showCount(cfg.date)+'</b><span>Цель · '+(cfg.target??'—')+'</span></div>'))+
+  section('Работа по предмету','<div class="numbers">'+['Вебинар','Домашнее задание','Практика'].map((kind,j)=>{const q=progress(list.filter(r=>r.kind===kind));return stat(['Просмотрено','Домашние','Практика'][j],q.done+'/'+q.total)}).join('')+'</div>'+rows(sort(list),'Добавьте вебинар, домашнее задание или практику.'),addBtn('task'))+section('План подготовки',rows(sort(of('event').filter(r=>r.kind==='Подготовка к ЕГЭ'&&sub(r,s))),'Занятия пока не запланированы.'),addBtn('event'))+
+  section('Пробники',chart(series,i===3?5:100,'Результаты по датам')+rows(mocks.slice().reverse(),'Результатов пока нет.'),addBtn('mock'))
+ }
+ function diary(){const subject=subjectFilter||'Все предметы',list=sort(of('grade').filter(r=>subject==='Все предметы'||sub(r,subject))),avg=list.length?(list.reduce((a,r)=>a+r.score,0)/list.length).toFixed(2):'—';
+  return heading('Дневник','Личный учёт оценок',addBtn('grade'))+toolbar('Фильтр по предмету',['Все предметы',...allSubjects(data())],subject)+'<div class="numbers">'+stat('Расчётное среднее',avg)+stat('Оценок',list.length)+'</div>'+chart(list.map(r=>({label:dateText(r.date),value:r.score,info:dateText(r.date)+' · '+r.subject+' · '+r.score})),5,'История оценок')+section('Записи',rows(list.reverse(),'Оценок пока нет.'))
+ }
+ function timeline(date){
+  const lessons=daily(data(),date).entries.map(r=>({a:r.start,html:'<div class="timeline-item"><time>'+r.start+'</time>'+subjectBadge(r.name,data())+'<span><b>'+esc(r.name)+'</b><small>'+r.end+(r.room?' · Каб. '+esc(r.room):'')+'</small></span></div>'}));
+  const entries=of('event').filter(r=>r.date===date).map(r=>({a:r.start,html:btn('record','<time>'+r.start+'</time><span><b>'+esc(r.title)+'</b><small>'+esc(r.kind)+' · '+fmtMin(r.minutes)+' · '+esc(r.priority)+'</small></span>',r.id,'timeline-item')}));
+  const list=[...lessons,...entries].sort((a,b)=>a.a.localeCompare(b.a));return list.length?'<div class="timeline">'+list.map(x=>x.html).join('')+'</div>':empty('В расписании и плане свободно.')
+ }
+ function events(){
+  const d=ctx.date(),start=monday(d);
+  return heading('Планировщик','Уроки и личные события',addBtn('event'))+tabs('plan-view',[['День','День'],['Неделя','Неделя']],planView)+dateInput()+(planView==='День'?section(dateText(d),timeline(d)):Array.from({length:7},(_,i)=>{const day=add(start,i);return section(days[weekday(day)]+' · '+dateText(day),timeline(day))}).join(''))
+ }
+ function calendar(legacy){
+  const d=ctx.date(),switcher=tabs('calendar-view',[['week','Неделя'],['month','Месяц'],['line','Шкала']],calendarView);
+  const shortcuts='<div class="quick">'+btn('tab',icon('bell')+' Звонки','bells')+btn('tab',icon('week')+' Планировщик','events')+btn('history','История')+'</div>';
+  if(calendarView==='week')return legacy.replace('<h1>Расписание</h1>','<h1>Календарь</h1>'+switcher)+shortcuts;
+  if(calendarView==='line')return heading('Календарь')+switcher+dateInput()+section(dateText(d),timeline(d),addBtn('event'))+shortcuts;
+  return heading('Календарь')+switcher+monthGrid(d,k=>records().filter(r=>r.date===k&&['task','event'].includes(r.type)&&!r.done).length,'pick-date')+section(dateText(d),timeline(d)+rows(of('task').filter(r=>r.date===d),'Дедлайнов нет.'),btn('calendar-view','Уроки','week','textbtn'))+shortcuts
+ }
+ function analytics(){
+  const d=ctx.date(),dates=Array.from({length:statsScope==='День'?1:7},(_,i)=>statsScope==='День'?d:add(monday(d),i)),tot=dates.map(k=>dailyMinutes(data(),k)),sum=k=>tot.reduce((a,r)=>a+r[k],0),list=of('task');
+  const series=tot.map((r,i)=>({value:r.actual,label:dateText(dates[i]),info:dateText(dates[i])+' · факт '+fmtMin(r.actual)+' · план '+fmtMin(r.planned)}));
+  const subject=subjectFilter&&subjects.includes(subjectFilter)?subjectFilter:subjects[0],mock=sort(of('mock').filter(r=>r.subject===subject));
+  return heading('Аналитика','Учебная нагрузка и результаты')+tabs('stats-view',[['День','День'],['Неделя','Неделя']],statsScope)+dateInput()+'<div class="numbers">'+stat('Факт учёбы',fmtMin(sum('actual')))+stat('Из них ЕГЭ',fmtMin(sum('ege')))+stat('План учёбы',fmtMin(sum('planned')))+'</div>'+chart(series,Math.max(1,...series.map(x=>x.value)),'Записанное время')+section('Задания',panel('<div class="spread"><span>Завершено за период</span><b>'+list.filter(r=>dates.includes(r.finished)).length+'</b></div><div class="spread"><span>Просрочено сейчас</span><b>'+list.filter(r=>due(r)).length+'</b></div>'))+section('Прогресс по предметам',subjects.map((s,i)=>{const p=progress(schoolTasks(records(),s));return btn('exam-sub','<span>'+s+'</span><b>'+(p.pct===null?'—':p.pct+'%')+'</b>',i,'entry')}).join(''))+section('Динамика пробников',toolbar('Предмет',subjects,subject)+chart(mock.map(r=>({value:r.score,label:dateText(r.date),info:dateText(r.date)+' · '+r.score})),subject===subjects[3]?5:100,'Баллы за всё время'))+section('Журнал времени',rows(sort(of('log').filter(r=>dates.includes(r.date))).reverse(),'За этот период записей нет.'),addBtn('log','Записать'))
+ }
+ function focus(){
+  const t=data().timer;
+  return heading('Концентрация','Pomodoro')+panel('<div class="focus-orbit">'+icon('focus')+'<strong id="focus-clock">'+(t?'…':'25:00')+'</strong><small>'+(t?(t.mode==='focus'?'Фокус':'Перерыв'):'Готов к началу')+'</small></div><div class="quick">'+(t?btn('focus-stop',t.mode==='focus'?'Завершить сессию':'Завершить перерыв','','primary'):btn('focus-start','Начать фокус','focus','primary')+btn('focus-start','Перерыв','break'))+'</div>')+section('Записанное время',rows(sort(of('log')).reverse().slice(0,15),'Завершённые сессии появятся здесь.'),addBtn('log','Вручную'))
+ }
+ function search(){const q=query.trim().toLocaleLowerCase('ru');const hits=q?records().filter(searchMatches):[],features=q?Object.entries(pages).filter(([,v])=>v.toLocaleLowerCase('ru').includes(q)):[];const lessons=q?data().week.flatMap((a,w)=>a.flatMap((v,i)=>v&&[v.name,v.room].some(t=>t.toLocaleLowerCase('ru').includes(q))?[btn('find-lesson',days[w]+' · '+(i+1)+'. '+esc(v.name),w,'entry')]:[])):[];const changes=q?Object.entries(data().overrides).flatMap(([d,a])=>a.filter(v=>v&&[v.name,v.room].some(t=>t.toLocaleLowerCase('ru').includes(q))).map(v=>btn('find-date',dateText(d)+' · '+esc(v.name),d,'entry'))):[];const exams=q?subjects.map((s,i)=>s.toLocaleLowerCase('ru').includes(q)?btn('exam-sub','ЕГЭ · '+s,i,'entry'):'').join(''):'';return heading('Поиск')+searchBox()+(q?exams+features.map(([k,v])=>btn('tab',v,k,'entry')).join('')+lessons.join('')+changes.join('')+rows(hits,'Совпадений в личных записях нет.'):'')}
+ function more(){return heading('Ещё')+'<div class="hub">'+['events','grade','stats','focus','notes','goals','bells','settings'].map(navTo).join('')+'</div>'}
+ function view(page){
+  if(lastPage!==page){query='';subjectFilter='';lastPage=page}
+  switch(page){
+  case 'tasks':return tasks();
+  case 'exam':return exam();
+  case 'more':return more();
+  case 'stats':return analytics();
+  case 'notes':return heading('Заметки','Личный блокнот',addBtn('note'))+searchBox()+tabs('notes-filter',[['Все','Все'],['Избранное','Избранное']],notesFilter)+rows(of('note').filter(r=>searchMatches(r)&&(notesFilter==='Все'||r.star)).reverse(),'Заметок по этим условиям нет.');
+  case 'grade':return diary();
+  case 'events':return events();
+  case 'focus':return focus();
+  case 'search':return search();
+  case 'goals':return heading('Цели','Личные ориентиры',addBtn('goal'))+rows(sort(of('goal')),'Добавьте первую цель и срок.');
+  }
+ }
+
+ async function stopFocus(expected){
+  const t=data().timer;if(!t||expected&&expected!==t.start)return;
+  const end=Math.min(Date.now(),t.start+t.minutes*60000);
+  await ctx.update(n=>{n.timer=null;if(t.mode!=='focus')return;
+   let start=t.start;
+   while(start+999<end){const d=local(new Date(start)).date,midnight=Date.parse(add(d,1)+'T00:00:00+10:00'),stop=Math.min(end,midnight);
+    if(stop-start>=1000)n.records.push({type:'log',id:crypto.randomUUID(),title:'Сессия концентрации',date:d,body:'',subject:t.subject,ege:t.ege,minutes:(stop-start)/60000});start=stop}
+  },'Сессия Pomodoro')
+ }
+ let finishing=false,lastReminder='';
+ function tick(){
+  const t=data().timer;
+  if(t){const left=Math.max(0,Math.ceil((t.start+t.minutes*60000-Date.now())/1000)),el=document.querySelector('#focus-clock');
+   if(el)el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+   if(!left&&!finishing&&!ctx.busy()){finishing=true;stopFocus(t.start).then(()=>ctx.notify('Интервал Pomodoro завершён')).catch(ctx.error).finally(()=>finishing=false)}
+  }
+  const c=local(),key=c.date+c.time;
+  if(data().reminders&&key!==lastReminder){lastReminder=key;const event=of('event').find(r=>r.date===c.date&&r.start===c.time);if(event)ctx.notify(event.title);if(c.time==='08:00'){const count=of('task').filter(r=>!r.done&&r.date===c.date).length;if(count)ctx.notify('Задания на сегодня: '+count)}}
+ }
+ async function action(act,x,button){
+  switch(act){
+  case 'create':{let p={};if(ctx.page()==='exam'&&examIndex!==null)p={subject:subjects[examIndex],ege:true,kind:x==='event'?'Подготовка к ЕГЭ':'Домашнее задание'};if(ctx.page()==='home')p.date=today();editor(ctx,x,'',p);break}
+  case 'record':{const r=records().find(v=>v.id===x);if(r)editor(ctx,r.type,x);break}
+  case 'erase':ctx.confirm('Удалить запись?',records().find(r=>r.id===x)?.title,()=>ctx.update(n=>{n.records=n.records.filter(r=>r.id!==x)},'Удаление записи'));break;
+  case 'layout':configure();break;
+  case 'card-up':case 'card-down':{const row=button.closest('.layout-row'),other=act==='card-up'?row.previousElementSibling:row.nextElementSibling;if(other){if(act==='card-up')other.before(row);else other.after(row)}break}
+  case 'task-view':taskView=x;ctx.render();break;
+  case 'task-filter':taskFilter=x;ctx.render();break;
+  case 'late-tasks':taskFilter='Просрочено';taskView='Список';ctx.tab('tasks');break;
+  case 'notes-filter':notesFilter=x;ctx.render();break;
+  case 'exam-sub':examIndex=Number(x);ctx.tab('exam');break;
+  case 'exam-back':examIndex=null;ctx.render();break;
+  case 'exam-config':{const i=examIndex,c=data().exam[i];ctx.modal('Цель и дата ЕГЭ',field('date','Дата экзамена','date',c.date)+field('target','Целевой результат','number',c.target??'','min="1" max="'+(i===3?5:100)+'"')+save,f=>ctx.update(n=>n.exam[i]={date:f.get('date'),target:f.get('target')?Number(f.get('target')):null},'Параметры экзамена'));break}
+  case 'graduation':ctx.modal('Выпускной',field('date','Дата выпускного','date',data().graduation)+save,f=>ctx.update(n=>n.graduation=f.get('date'),'Дата выпускного'));break;
+  case 'calendar-view':calendarView=x;ctx.render();break;
+  case 'plan-view':planView=x;ctx.render();break;
+  case 'stats-view':statsScope=x;ctx.render();break;
+  case 'pick-date':ctx.setDate(x);break;
+  case 'find-lesson':calendarView='week';ctx.setDate(add(monday(today()),(Number(x)+6)%7));ctx.tab('week');break;
+  case 'find-date':calendarView='week';ctx.setDate(x);ctx.tab('week');break;
+  case 'month-shift':{const base=new Date(ctx.date().slice(0,7)+'-01T12:00:00Z');base.setUTCMonth(base.getUTCMonth()+Number(x));ctx.setDate(base.toISOString().slice(0,10));break}
+  case 'chart-point':button.closest('figure').querySelector('output').textContent=x;break;
+  case 'history':ctx.modal('История расписания',data().history.slice().reverse().map(h=>'<div class="entry"><span>'+esc(h.title)+'<small>'+esc(new Date(h.at).toLocaleString('ru-RU',{timeZone:'Asia/Vladivostok'}))+'</small></span></div>').join('')||empty('Изменения будут записываться с этой версии.'),()=>true);break;
+  case 'focus-start':ctx.modal(x==='break'?'Перерыв':'Новая сессия',field('minutes','Длительность, мин','number',x==='break'?5:25,'required min="1" max="180"')+(x==='focus'?select('subject','Предмет',['',...allSubjects(data())],'')+'<label class="check"><input type="checkbox" name="ege">Подготовка к ЕГЭ</label>':'')+save,f=>ctx.update(n=>n.timer={mode:x,start:Date.now(),minutes:Number(f.get('minutes')),subject:f.get('subject')||'',ege:f.has('ege')},'Начало Pomodoro'));break;
+  case 'focus-stop':await stopFocus();break;
+  default:return false
+  }return true
+ }
+ function input(el){
+  if(el.id==='subject-filter'){subjectFilter=el.value;ctx.render()}
+  if(el.id==='query'){const pos=el.selectionStart;query=el.value;ctx.render();const next=document.getElementById('query');next.focus();next.setSelectionRange(pos,pos)}
+ }
+ return {action,view,dashboard,calendar,tick,input,resetExam:()=>{examIndex=null}}
+}
+
