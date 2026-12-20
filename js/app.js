@@ -1,3 +1,5 @@
+import {roster,profile,profileName,switchProfile,setName,createProfile} from './profiles.js';
+import {atelier,applyLook} from './atelier.js';
 import {initial,days,short,local,add,weekday,label,minute,validDate,validBells,lessons,bells,daily,state,tomorrow} from './calendar.js';
 import {open,persist,restore,backups,refresh,listen,recoverFromFile} from './database.js';
 import {migrate,validate} from './model.js';
@@ -40,6 +42,7 @@ function replace(n,title='Восстановление данных'){
  validate(n);pending=persist(n,title).then(()=>{data=n;render();return true}).finally(()=>{pending=null});return pending
 }
 function theme(){
+ applyLook(data);
  const light=data.theme==='light'||(data.theme==='system'&&matchMedia('(prefers-color-scheme: light)').matches);
  document.documentElement.dataset.theme=data.theme;const midnight=data.theme==='midnight',glass=data.theme==='glass';
  const custom=data.theme==='custom',bg=custom?data.background:light?'#eff2f5':midnight?'#0b1021':glass?'#151323':'#000000',ink=custom?data.ink:light?'#14181c':'#f4f6fa',card=custom?data.surface:light?'#ffffff':midnight?'#171d32':glass?'#272436':'#141715';
@@ -93,12 +96,12 @@ function planner(isBells,c){
  return '<span class="eyebrow">Первая смена</span><h1>'+title+'</h1>'+dayControls()+'<div class="sectionhead"><h2>'+days[w]+'</h2><small>'+(weekly?'Шаблон недели':dateTitle(chosen))+'</small></div>'+(notice?'<p class="hint">'+notice+'</p>':'')+'<div class="list">'+(morning?row(morning,-1,morning.start+'-'+morning.end,live&&secs>=minute(morning.start)&&secs<minute(morning.end)):'')+(list||'<div class="blank">Интервалов пока нет.</div>')+'</div><div class="tools">'+btn('morning','Утреннее занятие')+btn('edit-bells',isBells?'Изменить звонки':'Настроить интервалы')+(!weekly?btn('day-mode','Тип дня'):'')+(!weekly&&override?btn('revert','Вернуть шаблон недели'):'')+'</div>'
 }
 function settings(){
- return '<span class="eyebrow">School Dashboard</span><h1>Настройки</h1><div class="card"><h2>Оформление</h2><p class="hint">Тема, палитра и вид карточек</p>'+btn('design','Настроить внешний вид')+'</div><div class="card"><h2>Учебный календарь</h2><div class="group">'+btn('tab','Редактор уроков','week')+btn('calendar','Каникулы и выходные')+btn('alerts','Уведомления о звонках · '+(data.alerts?'включены':'выключены'))+btn('reminders','Напоминания о делах · '+(data.reminders?'включены':'выключены'))+'</div></div><div class="card"><h2>Мои данные</h2><div class="group">'+btn('export','Скачать резервную копию JSON')+btn('import','Импортировать JSON')+btn('backup','История резервных копий')+btn('reset','Сбросить настройки и расписание','','danger')+'</div><input type="file" hidden id="file" accept=".json,application/json"></div><div class="card"><h2>Приложение</h2><p class="hint">11 класс · Хабаровск · UTC+10</p><p id="offline" class="minor"></p></div>'
+ return '<span class="eyebrow">School Dashboard</span><h1>Настройки</h1><div class="card"><h2>Оформление</h2><p class="hint">Тема, палитра и вид карточек</p>'+btn('atelier','Студия оформления')+btn('design','Тема и цвета')+'</div><div class="card"><h2>Учебный календарь</h2><div class="group">'+btn('tab','Редактор уроков','week')+btn('calendar','Каникулы и выходные')+btn('alerts','Уведомления о звонках · '+(data.alerts?'включены':'выключены'))+btn('reminders','Напоминания о делах · '+(data.reminders?'включены':'выключены'))+'</div></div><div class="card"><h2>Мои данные</h2><div class="group">'+btn('export','Скачать резервную копию JSON')+btn('import','Импортировать JSON')+btn('backup','История резервных копий')+btn('reset','Сбросить настройки и расписание','','danger')+'</div><input type="file" hidden id="file" accept=".json,application/json"></div><div class="card"><h2>Приложение</h2><p class="hint">11 класс · Хабаровск · UTC+10</p><p id="offline" class="minor"></p></div>'
 }
 function render(){
  const c=local(),s=state(data,c);theme();signature=key(c,s);
  const screen=page==='home'?features.dashboard(home(c,s),c):page==='settings'?settings():page==='week'?features.calendar(planner(false,c)):page==='bells'?planner(true,c):features.view(page);
- app.innerHTML='<header class="mast"><span class="brand"><img src="./icons/192.png" width="30" height="30" alt="">School Dashboard</span><div class="mast-end"><span class="clock" id="clock">'+c.time+'</span>'+btn('tab',icon('search'),'search','iconbtn search-btn')+'</div></header>'+screen;
+ app.innerHTML='<header class="mast"><span class="brand"><img src="./icons/192.png" width="30" height="30" alt="">School Dashboard</span><div class="mast-end"><span class="clock" id="clock">'+c.time+'</span>'+btn('tab',icon('search'),'search','iconbtn search-btn')+'<button type="button" class="avatar" data-act="profiles" aria-label="Профили: '+esc(profileName())+'">'+esc(profileName().slice(0,1).toUpperCase())+'</button>'+'</div></header>'+screen;
  const active=Object.hasOwn(names,page)?page:page==='bells'?'week':'more';
  nav.innerHTML=Object.entries(names).map(([k,v])=>btn('tab',icon(k)+'<span>'+v+'</span>',k,active===k?'here':'')).join('');
  liveValues(c,s);if(page==='settings')offlineStatus()
@@ -108,9 +111,14 @@ function key(c,s){return [c.date,s.kind,s.active?.slot,s.next?.slot,page==='bell
 function duration(n){n=Math.max(0,Math.floor(n));const m=Math.floor(n/60);return (m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(n%60).padStart(2,'0')}
 function liveValues(c,s){
  $('#clock').textContent=c.time;if(page!=='home')return;
+ const full=s.first&&s.last?(minute(s.last.end)-minute(s.first.start))*60:0;
+ const fraction=full?Math.max(0,Math.min(1,(c.sec-minute(s.first.start)*60)/full)):0;
+ app.style.setProperty('--day-progress',(fraction*100)+'%');
+ 
  if($('#count'))$('#count').textContent=s.until!==null?duration(s.until-c.sec):s.total;
  const begin=s.active?minute(s.active.start)*60:s.previous?minute(s.previous.end)*60:0;
  const clamp=x=>Math.min(1,Math.max(0,x));
+ app.style.setProperty('--bell-progress',(s.until===null?0:100*(1-clamp((c.sec-begin)/(s.until-begin))))+'%');
  if($('#arc'))$('#arc').style.strokeDashoffset=s.until!==null?100*clamp((c.sec-begin)/(s.until-begin)):0;
  if(s.total&&$('#progress')){const end=minute(s.last.end)*60,first=minute(s.first.start)*60,p=Math.round(100*clamp((c.sec-first)/(end-first)));$('#progress').style.width=p+'%';$('#percent').textContent=p+'%';$('#remaining').textContent=c.sec>=end?'Завершён':'До конца '+Math.ceil((end-c.sec)/60)+' мин'}
 }
@@ -169,7 +177,7 @@ function editBells(){
 }
 function design(){
  const opts={dark:'AMOLED Premium',midnight:'Midnight',glass:'Glass',light:'Light',system:'Как на телефоне',custom:'Своя палитра'};
- modal('Оформление','<label>Тема<select name="theme">'+Object.entries(opts).map(([k,v])=>'<option value="'+k+'" '+(data.theme===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+['accent','background','surface','ink'].map((k,i)=>'<label class="spread" '+(i?'data-custom':'')+'>'+['Акцент','Фон','Карточки','Текст'][i]+'<input type="color" name="'+k+'" value="'+data[k]+'"></label>').join('')+'<label>Скругление карточек<input type="range" name="round" min="0" max="36" value="'+data.round+'"></label><label class="check"><input type="checkbox" name="compact" '+(data.compact?'checked':'')+'>Компактные строки</label>'+save,f=>update(n=>{for(const k of ['theme','accent','background','surface','ink'])n[k]=f.get(k);n.round=Number(f.get('round'));n.compact=f.has('compact')}));
+ modal('Оформление','<label>Тема<select name="theme">'+Object.entries(opts).map(([k,v])=>'<option value="'+k+'" '+(data.theme===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+['accent','background','surface','ink'].map((k,i)=>'<label class="spread" '+(i?'data-custom':'')+'>'+['Акцент','Фон','Карточки','Текст'][i]+'<input type="color" name="'+k+'" value="'+data[k]+'"></label>').join('')+'<label>Скругление карточек<input type="range" name="round" min="0" max="36" value="'+data.round+'"></label><label class="check"><input type="checkbox" name="compact" '+(data.compact?'checked':'')+'>Компактные строки</label>'+save,f=>update(n=>{delete n.look;for(const k of ['theme','accent','background','surface','ink'])n[k]=f.get(k);n.round=Number(f.get('round'));n.compact=f.has('compact')}));
  customFields()
 }
 function customFields(){sheet.querySelectorAll('[data-custom]').forEach(l=>l.hidden=sheet.querySelector('[name=theme]').value!=='custom')}
@@ -177,20 +185,25 @@ function holidayField(h){return '<div class="card vacation"><label>Назван�
 function calendar(){
  modal('Учебный календарь','<h3>Еженедельные выходные</h3><div class="daychecks">'+[1,2,3,4,5,6,0].map(w=>'<label class="check"><input type="checkbox" name="off" value="'+w+'" '+(data.off.includes(w)?'checked':'')+'>'+short[w]+'</label>').join('')+'</div><h3>Каникулы и отдельные выходные</h3><div id="holidays">'+data.holidays.map(holidayField).join('')+'</div>'+btn('add-holiday','+ Период')+save,f=>update(n=>{n.off=f.getAll('off').map(Number);n.holidays=f.getAll('from').map((from,i)=>({from,to:f.getAll('to')[i],name:f.getAll('title')[i].trim()||'Каникулы'}));if(n.holidays.some(h=>h.from>h.to))throw Error('Конец периода раньше начала.')}))
 }
-function exportFile(){const a=document.createElement('a');a.download='school-dashboard-'+local().date+'.json';const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+function exportFile(){const a=document.createElement('a');a.download='school-dashboard-'+profileName().replace(/[^а-яёa-z0-9_-]+/gi,'-')+'-'+local().date+'.json';const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
 async function alerts(){
  if(data.alerts)return update(n=>n.alerts=false);
  if(!('Notification' in window)||!navigator.serviceWorker?.controller)throw Error('Для уведомлений откройте установленное приложение после загрузки офлайн-копии.');
  if(await Notification.requestPermission()!=='granted')throw Error('Разрешите уведомления для этого сайта в настройках браузера.');
  await update(n=>n.alerts=true);toast('Уведомления включены, пока приложение открыто')
 }
-function tab(k){page=k;window.scrollTo(0,0);render()}
+function tab(k){page=k;window.scrollTo(0,0);render();if(document.documentElement.dataset.motion!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)app.animate([{opacity:.55,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:document.documentElement.dataset.motion==='2'?280:150})}
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-act]');if(!button)return;
  const {act,x}=button.dataset;
  try{if(await features.action(act,x,button))return;switch(act){
  case 'tab':if(x==='exam')features.resetExam();tab(x);break;
  case 'morning':editMorning();break;
+ case 'profiles':modal('Профили на устройстве',roster().map(v=>btn('switch-profile','<span>'+esc(v.name)+'</span>'+(v.id===profile?' ✓':' →'),v.id,'entry')).join('')+'<div class="quick">'+btn('new-profile','Создать профиль')+btn('rename-profile','Моё имя')+'</div>',()=>true);break;
+ case 'switch-profile':if(!pending)switchProfile(x);break;
+ case 'new-profile':modal('Новый профиль',field('name','Имя','text','','required maxlength="48"')+'<label class="check"><input name="copy" type="checkbox" checked>Скопировать мой недельный шаблон и звонки</label><p class="hint">Задания, оценки и заметки в новом профиле будут пустыми.</p>'+formSave,f=>createProfile(f.get('name'),f.has('copy'),data));break;
+ case 'rename-profile':modal('Имя профиля',field('name','Имя','text',profileName(),'required maxlength="48"')+formSave,f=>{setName(f.get('name'));render()});break;
+ case 'atelier':atelier({data:()=>data,modal,update});break;
  case 'open-today':chosen=local().date;scope='date';tab('week');break;
  case 'day':chosen=x;render();break;
  case 'shift':chosen=add(chosen,Number(x));render();break;
@@ -222,12 +235,12 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='date'&&validDate(e.target.value)){chosen=e.target.value;render()}
  if(e.target.id==='subject-filter')features.input(e.target);
  if(e.target.name==='theme')customFields();
- if(e.target.id==='file'){try{const file=e.target.files[0];if(!file)return;if(file.size>32000000)throw Error('Файл больше 32 МБ.');const incoming=migrate(JSON.parse(await file.text()));confirmAction('Импортировать данные?','Расписание, календарь и оформление будут восстановлены из выбранного файла.',()=>replace(incoming))}catch(err){error(err)}finally{e.target.value=''}}
+ if(e.target.id==='file'){try{const file=e.target.files[0];if(!file)return;const incoming=migrate(JSON.parse(await file.text()));confirmAction('Импортировать данные?','Расписание, календарь и оформление будут восстановлены из выбранного файла.',()=>replace(incoming))}catch(err){error(err)}finally{e.target.value=''}}
 });
 document.addEventListener('input',e=>{if(e.target.id==='query')features.input(e.target)});
 document.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.target.dataset.act==='chart-point'){e.preventDefault();features.action('chart-point',e.target.dataset.x,e.target)}});
 async function notify(title){toast(title);if(window.Notification?.permission==='granted'&&data.reminders){const r=await navigator.serviceWorker?.getRegistration();await r?.showNotification(title,{icon:'./icons/192.png'}).catch(()=>{})}}
-const features=studio({data:()=>data,page:()=>page,date:()=>chosen,setDate:d=>{chosen=d;render()},modal,confirm:confirmAction,tab,render,update,notify,error,busy:()=>Boolean(pending)});
+const features=studio({data:()=>data,page:()=>page,date:()=>chosen,setDate:d=>{chosen=d;render()},toastUndo:()=>{toast('Задание обновлено');$('#toast').insertAdjacentHTML('beforeend',btn('undo-task','Отменить'));},modal,confirm:confirmAction,tab,render,update,notify,error,busy:()=>Boolean(pending)});
 function editMorning(){
  const w=wday(),m=weekly()?data.morning[w]:Object.hasOwn(data.morningDates,chosen)?data.morningDates[chosen]:data.morning[w];
  modal('Утреннее занятие','<p class="hint">'+(weekly()?days[w]:dateTitle(chosen))+'</p>'+field('name','Название (пусто — отменить)','text',m?.[0]??'','maxlength="100"')+field('start','Начало','time',m?.[1]??'08:00')+field('end','Конец','time',m?.[2]??'08:20')+formSave,f=>{
@@ -239,7 +252,7 @@ function editMorning(){
 async function boot(){
  try{data=await open()}catch(e){app.innerHTML='<h1>Восстановление данных</h1><p>Не удалось открыть локальные данные. Исходные записи сохранены.</p><p class="hint">'+esc(e.message)+'</p><button id="raw">Скачать исходные записи 1.0</button><button id="retry">Повторить</button><label>Восстановить из файла JSON<input id="recover-file" type="file" accept=".json"></label><button id="recover-backup">Восстановить из копии 1.0</button><p id="recover-message" role="status"></p>';$('#retry').onclick=()=>location.reload();
  const recovery=async raw=>{try{if(!raw)throw Error('Копия не найдена.');const value=migrate(JSON.parse(raw));confirmAction('Восстановить данные?','Источником станет выбранная копия. Исходные записи 1.0 останутся на устройстве.',async()=>{await recoverFromFile(value);location.reload()})}catch(err){$('#recover-message').textContent=err.message}};
- $('#recover-file').onchange=async e=>{const file=e.target.files[0];if(file)await recovery(await file.text())};$('#recover-backup').onclick=()=>recovery(localStorage.getItem('school-dashboard.v1.backup'));$('#raw').onclick=()=>{const a=document.createElement('a'),blob=new Blob([JSON.stringify({current:localStorage.getItem('school-dashboard.v1'),backup:localStorage.getItem('school-dashboard.v1.backup')})],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='school-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};return}
+ $('#recover-file').onchange=async e=>{const file=e.target.files[0];if(file)await recovery(await file.text())};$('#recover-backup').onclick=()=>recovery(profile==='main'?localStorage.getItem('school-dashboard.v1.backup'):null);$('#raw').onclick=()=>{const a=document.createElement('a'),blob=new Blob([JSON.stringify({current:profile==='main'?localStorage.getItem('school-dashboard.v1'):null,backup:profile==='main'?localStorage.getItem('school-dashboard.v1.backup'):null})],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='school-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};return}
  render();resume();
  const sync=async()=>{try{data=await refresh();blocked=false;render()}catch(e){error(e)}};
  listen(async()=>{if(pending)await pending.catch(()=>{});if(sheet.open){blocked=true;error(Error('Данные обновились в другом окне. Скопируйте нужный текст и закройте форму, чтобы загрузить изменения.'))}else await sync()});

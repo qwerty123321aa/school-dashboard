@@ -29,10 +29,16 @@ export function validate(s){
  check((s.graduation===''||date(s.graduation))&&typeof s.reminders==='boolean'&&Array.isArray(s.exam)&&s.exam.length===4&&s.exam.every((v,i)=>v&&(v.date===''||date(v.date))&&(v.target===null||number(v.target,1,i===3?5:100))));
  check(Array.isArray(s.history)&&s.history.every(h=>h&&text(h.title,500)&&Number.isFinite(h.at)));
  check(s.timer===null||s.timer&&['focus','break'].includes(s.timer.mode)&&number(s.timer.start,0,9e12)&&Number.isInteger(s.timer.minutes)&&number(s.timer.minutes,1,180)&&text(s.timer.subject,70)&&typeof s.timer.ege==='boolean');
+ const design=v=>v&&['Orbit','Paper','Aurora','Mono'].includes(v.style)&&['Лента','Шкала','Ежедневник'].includes(v.view)&&['Кольцо','Полоса','Цифры'].includes(v.clock)&&['Цветные','Контурные','Монохромные'].includes(v.icons)&&['Как на телефоне','Минимум','Выразительные'].includes(v.motion)&&/^#[0-9a-f]{6}$/i.test(v.accent);
+ check(s.look===undefined||design(s.look));check(s.looks===undefined||Array.isArray(s.looks)&&s.looks.every(v=>design(v)&&defined(v.name,40)));
+ check(!s.planning||clockTime(s.planning.start)&&clockTime(s.planning.end)&&s.planning.start<s.planning.end&&Number.isInteger(s.planning.travel)&&number(s.planning.travel,0,240));
+ check(!s.bag||date(s.bag.date)&&text(s.bag.text,400));
+ check(s.practice===undefined||Array.isArray(s.practice)&&s.practice.every(v=>v&&defined(v.id,80)&&defined(v.title,180)&&text(v.body,3000)&&date(v.date)&&subjects.includes(v.subject)&&['review','error','oral'].includes(v.kind)&&Array.isArray(v.attempts)&&v.attempts.every(t=>date(t.date)&&text(t.audio,2800000)&&(!t.audio||/^data:audio\/[a-z0-9.+-]+(?:;codecs=[a-z0-9.,_-]+)?;base64,[a-z0-9+/=]+$/i.test(t.audio)))));
  const seen=new Set();
  check(Array.isArray(s.records)&&s.records.every(r=>{
   if(!r||!defined(r.id,80)||seen.has(r.id)||!defined(r.title,180)||!date(r.date)||!text(r.subject,70)||!text(r.body,12000))return false;
   seen.add(r.id);
+  if(r.taskId!==undefined&&!defined(r.taskId,80)||r.estimate!==undefined&&(!Number.isInteger(r.estimate)||!number(r.estimate,1,600))||r.resume!==undefined&&!text(r.resume,300)||r.steps!==undefined&&(!Array.isArray(r.steps)||!r.steps.every(v=>v&&defined(v.title,4000)&&typeof v.done==='boolean')))return false;
   switch(r.type){
    case 'task':return priorities.includes(r.priority)&&activity.includes(r.kind)&&typeof r.ege==='boolean'&&(!r.ege||subjects.includes(r.subject))&&typeof r.done==='boolean'&&(r.done?date(r.finished):r.finished==='');
    case 'grade':return Number.isInteger(r.score)&&number(r.score,1,5)&&defined(r.subject,70);

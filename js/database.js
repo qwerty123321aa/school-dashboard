@@ -1,6 +1,8 @@
+import {profile} from './profiles.js';
 import {migrate,validate,fromLegacy} from './model.js';
 let db,revision;
-const channel='BroadcastChannel' in window?new BroadcastChannel('school-dashboard.v2'):null;
+const dbName='school-dashboard.v2'+(profile==='main'?'':'.'+profile);
+const channel='BroadcastChannel' in window?new BroadcastChannel(dbName):null;
 export function listen(fn){if(channel)channel.onmessage=fn}
 const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 const finish=tx=>new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Изменение отменено.'));tx.onerror=()=>{}});
@@ -9,17 +11,17 @@ function transaction(mode,fn){
  return (async()=>{try{const result=await fn(tx.objectStore('meta'),tx.objectStore('copies'));await done;return result}catch(e){try{tx.abort()}catch{}await done.catch(()=>{});throw e}})()
 }
 export async function open(){
- const r=indexedDB.open('school-dashboard.v2',1);
+ const r=indexedDB.open(dbName,1);
  r.onupgradeneeded=()=>{r.result.createObjectStore('meta');r.result.createObjectStore('copies',{autoIncrement:true})};
  db=await request(r);db.onversionchange=()=>db.close();
  const row=await transaction('readwrite',async(meta,copies)=>{
   const current=await request(meta.get('live'));if(current){validate(current.data);return current}
-  const data=fromLegacy(),backup=localStorage.getItem('school-dashboard.v1.backup');
+  const data=profile==='main'?fromLegacy():validate(Object.assign(migrate(),{week:Array.from({length:7},()=>[]),morning:Array(7).fill(null)},JSON.parse(localStorage.getItem('school.seed.'+profile)||'{}'))),backup=profile==='main'?localStorage.getItem('school-dashboard.v1.backup'):null;
   if(backup!==null)copies.add({at:Date.now(),title:'Резервная копия 1.0',data:migrate(JSON.parse(backup)),pinned:true});
-  if(localStorage.getItem('school-dashboard.v1')!==null)copies.add({at:Date.now(),title:'При переходе с 1.0',data,pinned:true});
+  if(profile==='main'&&localStorage.getItem('school-dashboard.v1')!==null)copies.add({at:Date.now(),title:'При переходе с 1.0',data,pinned:true});
   const row={rev:1,data};meta.add(row,'live');return row
  });
- revision=row.rev;return row.data
+ revision=row.rev;localStorage.removeItem('school.seed.'+profile);return row.data
 }
 export async function refresh(){const r=await transaction('readonly',meta=>request(meta.get('live')));validate(r.data);revision=r.rev;return r.data}
 export async function persist(data,title){

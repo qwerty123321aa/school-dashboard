@@ -27,7 +27,7 @@ export function autoIcon(name){
  const text=normalize(name);return catalogue.find(([,label,keys])=>keys.some(k=>text.includes(k)))?.[0]||'book'
 }
 export function subjectIcon(name,data){const custom=data?.subjectIcons?.find(v=>v.subject===name);return custom?.icon??autoIcon(name)}
-export function subjectBadge(name,data){const id=subjectIcon(name,data);return '<img class="subject-icon" src="'+base+id+'.png" alt="" width="34" height="34">'}
+export function subjectBadge(name,data){const id=subjectIcon(name,data);return '<img class="subject-icon" src="'+base+(data?.look?.icons==='Контурные'?'line/'+id+'.svg':id+'.png')+'" alt="" width="34" height="34">'}
 export function picker(name,data){
  const id=subjectIcon(name,data);
  return '<details class="icon-picker"><summary>'+subjectBadge(name,data)+' Значок предмета</summary><div class="icon-options"><label title="По названию"><input type="radio" name="icon" value="auto" '+(!data.subjectIcons.some(v=>v.subject===name)?'checked':'')+'><span>Авто</span></label>'+catalogue.map(([key,label])=>'<label title="'+label+'"><input aria-label="'+label+'" type="radio" name="icon" value="'+key+'" '+(key===id&&data.subjectIcons.some(v=>v.subject===name)?'checked':'')+'><img class="subject-icon" src="'+base+key+'.png" alt="" width="34" height="34"></label>').join('')+'</div></details>'

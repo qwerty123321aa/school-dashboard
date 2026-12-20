@@ -1,3 +1,5 @@
+import {organizer} from './organizer.js';
+import {practice} from './practice.js';
 import {local,weekday,add,daily,label,minute,days} from './calendar.js';
 import {subjects,progress,due,cards} from './model.js';
 import {esc,btn,icon,heading,section,empty,panel,stat,monthGrid,dateText,fmtMin,tabs,field,select,options,save} from './ui.js';
@@ -25,6 +27,9 @@ function chart(series,max,caption){
  return '<figure class="chart"><svg viewBox="0 0 320 100" aria-label="'+esc(caption)+'"><path d="M0 16H320M0 52H320M0 88H320" class="gridline"/><polyline points="'+line+'" class="plot"/>'+points.map(([x,y],i)=>'<circle tabindex="0" role="button" aria-label="'+esc(series[i].info)+'" data-act="chart-point" data-x="'+esc(series[i].info)+'" cx="'+x+'" cy="'+y+'" r="7"/>').join('')+'</svg><figcaption>'+esc(caption)+' · '+esc(series[0].label)+(series.length>1?' — '+esc(series.at(-1).label):'')+'</figcaption><output aria-live="polite">'+esc(series.at(-1).info)+'</output></figure>'
 }
 export function studio(ctx){
+ const org=organizer({...ctx,stop:resume=>stopFocus(null,resume)}),lab=practice(ctx);
+ document.addEventListener('pointerdown',org.drag);
+
  let calendarView='week',taskView='Список',taskFilter='Открытые',notesFilter='Все',examIndex=null,subjectFilter='',planView='День',statsScope='Неделя',query='',lastPage='';
  const data=()=>ctx.data(),records=()=>data().records;
  const of=type=>records().filter(r=>r.type===type);
@@ -54,15 +59,15 @@ export function studio(ctx){
    notes:section('Быстрые заметки',rows([...of('note')].reverse().sort((a,b)=>Number(b.star)-Number(a.star)).slice(0,2),'Пока нет заметок.'),addBtn('note','Записать'))
   };
   const hour=Number(c.time.slice(0,2)),greet=hour<6?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер';
-  return '<div class="dateline">'+esc(label(c.date,{weekday:'long',day:'numeric',month:'long'}))+'</div>'+heading(greet,'',btn('layout',icon('settings'),'','iconbtn layout-btn'))+s.layout.filter(k=>!s.hidden.includes(k)).map(k=>homeCards[k]).join('')+'<div class="quick">'+btn('tab',icon('focus')+' Фокус','focus')+btn('tab',icon('stats')+' Аналитика','stats')+'</div>'
+  return '<div class="dateline">'+esc(label(c.date,{weekday:'long',day:'numeric',month:'long'}))+'</div>'+heading(greet,'',btn('layout',icon('settings'),'','iconbtn layout-btn'))+btn('tab','План недели <span>↗</span>','board','plan-link')+(s.practice?.some(v=>v.kind==='review'&&v.date<=c.date)?btn('review-due','Повторить сегодня · '+s.practice.filter(v=>v.kind==='review'&&v.date<=c.date).length,'','plan-link'):'')+s.layout.filter(k=>!s.hidden.includes(k)).map(k=>homeCards[k]+(k==='schedule'&&hour>=16?org.tomorrowCard():'')).join('')+'<div class="quick">'+btn('tab',icon('focus')+' Фокус','focus')+btn('tab',icon('stats')+' Аналитика','stats')+'</div>'
  }
  function tasks(){
   const all=of('task'),d=ctx.date(),ts=[['Список','Список'],['Календарь','Календарь']];
   const filtered=sort(all.filter(searchMatches).filter(r=>taskFilter==='Архив'?r.done:!r.done&&(taskFilter==='Просрочено'?due(r):taskFilter==='Сегодня'?r.date===today():taskFilter==='Завтра'?r.date===add(today(),1):true)));
-  return heading('Задания','Школа и подготовка к экзаменам',addBtn('task'))+tabs('task-view',ts,taskView)+searchBox()+'<div class="filters">'+['Открытые','Сегодня','Завтра','Просрочено','Архив'].map(x=>btn('task-filter',x,x,taskFilter===x?'selected':'')).join('')+'</div>'+(taskView==='Календарь'?monthGrid(d,k=>filtered.filter(r=>r.date===k).length,'pick-date')+section(dateText(d),rows(filtered.filter(r=>r.date===d),'На выбранную дату заданий нет.')):rows(filtered,'По этим условиям заданий нет.'))
+  return heading('Задания','Школа и подготовка к экзаменам',addBtn('task'))+btn('tab','Мой план недели','board','plan-link')+tabs('task-view',ts,taskView)+searchBox()+'<div class="filters">'+['Открытые','Сегодня','Завтра','Просрочено','Архив'].map(x=>btn('task-filter',x,x,taskFilter===x?'selected':'')).join('')+'</div>'+(taskView==='Календарь'?monthGrid(d,k=>filtered.filter(r=>r.date===k).length,'pick-date')+section(dateText(d),rows(filtered.filter(r=>r.date===d),'На выбранную дату заданий нет.')):rows(filtered,'По этим условиям заданий нет.'))
  }
  function exam(){
-  if(examIndex===null)return heading('Подготовка к ЕГЭ','EGEland · четыре предмета')+'<div class="exam-grid">'+subjects.map((s,i)=>{const p=progress(schoolTasks(records(),s));return btn('exam-sub','<span class="monogram tone'+i+'">'+mark[i]+'</span><strong>'+s+'</strong><small>'+p.done+' / '+p.total+' выполнено</small>'+meter(p.pct),i,'course')}).join('')+'</div>'+section('До выпускного',panel('<div class="spread"><b>'+showCount(data().graduation)+'</b>'+btn('graduation',data().graduation?dateText(data().graduation):'Указать дату')+'</div>'));
+  if(examIndex===null)return heading('Подготовка к ЕГЭ','EGEland · четыре предмета')+btn('tab','Карта ошибок и тренажёры','practice','plan-link')+'<div class="exam-grid">'+subjects.map((s,i)=>{const p=progress(schoolTasks(records(),s));return btn('exam-sub','<span class="monogram tone'+i+'">'+mark[i]+'</span><strong>'+s+'</strong><small>'+p.done+' / '+p.total+' выполнено</small>'+meter(p.pct),i,'course')}).join('')+'</div>'+section('До выпускного',panel('<div class="spread"><b>'+showCount(data().graduation)+'</b>'+btn('graduation',data().graduation?dateText(data().graduation):'Указать дату')+'</div>'));
   const i=examIndex,s=subjects[i],cfg=data().exam[i],list=schoolTasks(records(),s),p=progress(list),mocks=sort(of('mock').filter(r=>sub(r,s))),series=mocks.map(r=>({label:dateText(r.date),value:r.score,info:dateText(r.date)+' · '+r.score+' из '+(i===3?5:100)}));
   return btn('exam-back','‹ Все предметы','','textbtn')+heading(s,'EGEland · подготовка',btn('exam-config',icon('settings'),'','iconbtn'))+'<div class="numbers">'+stat('Выполнено',p.done+'/'+p.total)+stat('По плану',p.pct===null?'—':p.pct+'%')+stat('Долги',list.filter(r=>due(r)).length)+'</div>'+section('Экзамен',panel('<div class="spread"><b>'+showCount(cfg.date)+'</b><span>Цель · '+(cfg.target??'—')+'</span></div>'))+
   section('Работа по предмету','<div class="numbers">'+['Вебинар','Домашнее задание','Практика'].map((kind,j)=>{const q=progress(list.filter(r=>r.kind===kind));return stat(['Просмотрено','Домашние','Практика'][j],q.done+'/'+q.total)}).join('')+'</div>'+rows(sort(list),'Добавьте вебинар, домашнее задание или практику.'),addBtn('task'))+section('План подготовки',rows(sort(of('event').filter(r=>r.kind==='Подготовка к ЕГЭ'&&sub(r,s))),'Занятия пока не запланированы.'),addBtn('event'))+
@@ -78,7 +83,7 @@ export function studio(ctx){
  }
  function events(){
   const d=ctx.date(),start=monday(d);
-  return heading('Планировщик','Уроки и личные события',addBtn('event'))+tabs('plan-view',[['День','День'],['Неделя','Неделя']],planView)+dateInput()+(planView==='День'?section(dateText(d),timeline(d)):Array.from({length:7},(_,i)=>{const day=add(start,i);return section(days[weekday(day)]+' · '+dateText(day),timeline(day))}).join(''))
+  return heading('Планировщик','Уроки и личные события',addBtn('event'))+'<div class="quick">'+btn('tab','План недели','board')+btn('tab','Перенос на шкале','drag')+'</div>'+tabs('plan-view',[['День','День'],['Неделя','Неделя']],planView)+dateInput()+(planView==='День'?section(dateText(d),timeline(d)):Array.from({length:7},(_,i)=>{const day=add(start,i);return section(days[weekday(day)]+' · '+dateText(day),timeline(day))}).join(''))
  }
  function calendar(legacy){
   const d=ctx.date(),switcher=tabs('calendar-view',[['week','Неделя'],['month','Месяц'],['line','Шкала']],calendarView);
@@ -94,14 +99,17 @@ export function studio(ctx){
   return heading('Аналитика','Учебная нагрузка и результаты')+tabs('stats-view',[['День','День'],['Неделя','Неделя']],statsScope)+dateInput()+'<div class="numbers">'+stat('Факт учёбы',fmtMin(sum('actual')))+stat('Из них ЕГЭ',fmtMin(sum('ege')))+stat('План учёбы',fmtMin(sum('planned')))+'</div>'+chart(series,Math.max(1,...series.map(x=>x.value)),'Записанное время')+section('Задания',panel('<div class="spread"><span>Завершено за период</span><b>'+list.filter(r=>dates.includes(r.finished)).length+'</b></div><div class="spread"><span>Просрочено сейчас</span><b>'+list.filter(r=>due(r)).length+'</b></div>'))+section('Прогресс по предметам',subjects.map((s,i)=>{const p=progress(schoolTasks(records(),s));return btn('exam-sub','<span>'+s+'</span><b>'+(p.pct===null?'—':p.pct+'%')+'</b>',i,'entry')}).join(''))+section('Динамика пробников',toolbar('Предмет',subjects,subject)+chart(mock.map(r=>({value:r.score,label:dateText(r.date),info:dateText(r.date)+' · '+r.score})),subject===subjects[3]?5:100,'Баллы за всё время'))+section('Журнал времени',rows(sort(of('log').filter(r=>dates.includes(r.date))).reverse(),'За этот период записей нет.'),addBtn('log','Записать'))
  }
  function focus(){
-  const t=data().timer;
-  return heading('Концентрация','Pomodoro')+panel('<div class="focus-orbit">'+icon('focus')+'<strong id="focus-clock">'+(t?'…':'25:00')+'</strong><small>'+(t?(t.mode==='focus'?'Фокус':'Перерыв'):'Готов к началу')+'</small></div><div class="quick">'+(t?btn('focus-stop',t.mode==='focus'?'Завершить сессию':'Завершить перерыв','','primary'):btn('focus-start','Начать фокус','focus','primary')+btn('focus-start','Перерыв','break'))+'</div>')+section('Записанное время',rows(sort(of('log')).reverse().slice(0,15),'Завершённые сессии появятся здесь.'),addBtn('log','Вручную'))
+  const t=data().timer,lastTask=[...records()].reverse().find(r=>r.type==='log'&&r.taskId&&records().some(v=>v.id===r.taskId&&!v.done));
+  return heading('Концентрация','Pomodoro')+panel('<div class="focus-orbit">'+icon('focus')+'<strong id="focus-clock">'+(t?'…':'25:00')+'</strong><small>'+(t?(t.mode==='focus'?'Фокус':'Перерыв'):'Готов к началу')+'</small></div><div class="quick">'+(t?.taskId?btn('task-pause','Пауза с заметкой')+'<strong>'+esc(records().find(r=>r.id===t.taskId)?.title||'Задание')+'</strong>':'')+(t?btn('focus-stop',t.mode==='focus'?'Завершить сессию':'Завершить перерыв','','primary'):btn('focus-start','Начать фокус','focus','primary')+btn('focus-start','Перерыв','break'))+'</div>')+(!t&&lastTask?btn('task-plan','Вернуться к заданию · '+esc(records().find(r=>r.id===lastTask.taskId).title),lastTask.taskId,'plan-link'):'')+section('Записанное время',rows(sort(of('log')).reverse().slice(0,15),'Завершённые сессии появятся здесь.'),addBtn('log','Вручную'))
  }
  function search(){const q=query.trim().toLocaleLowerCase('ru');const hits=q?records().filter(searchMatches):[],features=q?Object.entries(pages).filter(([,v])=>v.toLocaleLowerCase('ru').includes(q)):[];const lessons=q?data().week.flatMap((a,w)=>a.flatMap((v,i)=>v&&[v.name,v.room].some(t=>t.toLocaleLowerCase('ru').includes(q))?[btn('find-lesson',days[w]+' · '+(i+1)+'. '+esc(v.name),w,'entry')]:[])):[];const changes=q?Object.entries(data().overrides).flatMap(([d,a])=>a.filter(v=>v&&[v.name,v.room].some(t=>t.toLocaleLowerCase('ru').includes(q))).map(v=>btn('find-date',dateText(d)+' · '+esc(v.name),d,'entry'))):[];const exams=q?subjects.map((s,i)=>s.toLocaleLowerCase('ru').includes(q)?btn('exam-sub','ЕГЭ · '+s,i,'entry'):'').join(''):'';return heading('Поиск')+searchBox()+(q?exams+features.map(([k,v])=>btn('tab',v,k,'entry')).join('')+lessons.join('')+changes.join('')+rows(hits,'Совпадений в личных записях нет.'):'')}
- function more(){return heading('Ещё')+'<div class="hub">'+['events','grade','stats','focus','notes','goals','bells','settings'].map(navTo).join('')+'</div>'}
+ function more(){return heading('Ещё')+'<div class="quick">'+btn('profiles','Профили')+btn('atelier','Студия оформления')+btn('tab','Практика ЕГЭ','practice')+'</div>'+'<div class="hub">'+['events','grade','stats','focus','notes','goals','bells','settings'].map(navTo).join('')+'</div>'}
  function view(page){
   if(lastPage!==page){query='';subjectFilter='';lastPage=page}
   switch(page){
+  case 'board':return org.board();
+  case 'drag':return org.dragView();
+  case 'practice':return lab.view();
   case 'tasks':return tasks();
   case 'exam':return exam();
   case 'more':return more();
@@ -115,13 +123,13 @@ export function studio(ctx){
   }
  }
 
- async function stopFocus(expected){
+ async function stopFocus(expected,resume){
   const t=data().timer;if(!t||expected&&expected!==t.start)return;
   const end=Math.min(Date.now(),t.start+t.minutes*60000);
-  await ctx.update(n=>{n.timer=null;if(t.mode!=='focus')return;
+  await ctx.update(n=>{n.timer=null;const task=n.records.find(v=>v.id===t.taskId);if(task&&resume!==undefined)task.resume=resume;if(t.mode!=='focus')return;
    let start=t.start;
    while(start+999<end){const d=local(new Date(start)).date,midnight=Date.parse(add(d,1)+'T00:00:00+10:00'),stop=Math.min(end,midnight);
-    if(stop-start>=1000)n.records.push({type:'log',id:crypto.randomUUID(),title:'Сессия концентрации',date:d,body:'',subject:t.subject,ege:t.ege,minutes:(stop-start)/60000});start=stop}
+    if(stop-start>=1000)n.records.push({type:'log',id:crypto.randomUUID(),title:task?.title||'Сессия концентрации',...(task?{taskId:task.id}:{}),date:d,body:'',subject:t.subject,ege:t.ege,minutes:(stop-start)/60000});start=stop}
   },'Сессия Pomodoro')
  }
  let finishing=false,lastReminder='';
@@ -135,10 +143,11 @@ export function studio(ctx){
   if(data().reminders&&key!==lastReminder){lastReminder=key;const event=of('event').find(r=>r.date===c.date&&r.start===c.time);if(event)ctx.notify(event.title);if(c.time==='08:00'){const count=of('task').filter(r=>!r.done&&r.date===c.date).length;if(count)ctx.notify('Задания на сегодня: '+count)}}
  }
  async function action(act,x,button){
+  if(await org.action(act,x)||await lab.action(act,x))return true;
   switch(act){
   case 'create':{let p={};if(ctx.page()==='exam'&&examIndex!==null)p={subject:subjects[examIndex],ege:true,kind:x==='event'?'Подготовка к ЕГЭ':'Домашнее задание'};if(ctx.page()==='home')p.date=today();editor(ctx,x,'',p);break}
   case 'record':{const r=records().find(v=>v.id===x);if(r)editor(ctx,r.type,x);break}
-  case 'erase':ctx.confirm('Удалить запись?',records().find(r=>r.id===x)?.title,()=>ctx.update(n=>{n.records=n.records.filter(r=>r.id!==x)},'Удаление записи'));break;
+  case 'erase':ctx.confirm('Удалить запись?',records().find(r=>r.id===x)?.title,()=>ctx.update(n=>{n.records=n.records.filter(r=>r.id!==x);for(const r of n.records)if(r.taskId===x)delete r.taskId;if(n.timer?.taskId===x)delete n.timer.taskId},'Удаление записи'));break;
   case 'layout':configure();break;
   case 'card-up':case 'card-down':{const row=button.closest('.layout-row'),other=act==='card-up'?row.previousElementSibling:row.nextElementSibling;if(other){if(act==='card-up')other.before(row);else other.after(row)}break}
   case 'task-view':taskView=x;ctx.render();break;
