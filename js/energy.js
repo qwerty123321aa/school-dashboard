@@ -1,3 +1,4 @@
+import { flame, intensity } from './flame.js';
 import { esc, fmtMin } from './ui.js';
 import { local, epoch, add } from './calendar.js';
 
@@ -68,7 +69,7 @@ export function energy(s, t) {
   const label = t?.mode === 'break' ? 'Перерыв' : t?.mode === 'watch' ? 'Секундомер' : 'Таймер';
   return `<div class="energy" data-mode="${t?.mode || 'idle'}" data-paused="${paused(t)}">
     <div class="hearth">
-      <div class="ember"><img class="energy-fire" src="./icons/fire.${animated ? 'webp' : 'png'}" alt=""></div>
+      <div class="ember">${flame(animated)}</div>
       <strong id="focus-clock" role="timer">${t ? '…' : '25:00'}</strong>
       <small>${paused(t) ? 'Пауза · ' : ''}${label}${t?.subject ? ' · ' + esc(t.subject) : ''}</small>
     </div>
@@ -85,8 +86,10 @@ export function paintEnergy(t) {
   clock.textContent = text;
   clock.classList.toggle('long', text.length > 5);
   const heat = t.mode === 'break' ? 0.15 : progress;
-  el.style.setProperty('--size', 0.52 + heat * 0.48);
-  el.style.setProperty('--heat', 0.18 + heat * 0.75);
+  const { size, halo, light } = intensity(stage, heat);
+  el.style.setProperty('--size', size);
+  el.style.setProperty('--heat', halo);
+  el.style.setProperty('--luminance', light);
   if (el.dataset.stage === String(stage)) return;
   el.dataset.stage = String(stage);
   el.querySelector('#energy-text').textContent =

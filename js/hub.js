@@ -5,7 +5,7 @@ import { local, add } from './calendar.js';
 import { profileName } from './profiles.js';
 import { editor } from './records.js';
 import { library, libEdit, flip, fileDownload } from './library.js';
-import { share, openWeek } from './share.js';
+import { share, weekFiles, openWeek } from './share.js';
 import { importer } from './importer.js';
 import { school, bellTemplate } from './setup.js';
 import { selectExams, addTopics, editTopic } from './exams.js';
@@ -55,7 +55,8 @@ export function extraPage(s, page) {
         'Расписание',
         '<div class="stack">' +
           btn('photo', 'Импорт расписания') +
-          btn('share', 'Поделиться') +
+          btn('share', 'QR-код приложения') +
+          btn('week-files', 'Файлы расписания') +
           btn('read-week', 'Открыть шаблон') +
           btn('imports', 'История импорта') +
           '</div>',
@@ -84,11 +85,11 @@ export function extraPage(s, page) {
       [
         [
           'Как создать расписание?',
-          'Сначала в «Звонках» создайте интервалы. В «Расписании» выберите день и переключитесь на шаблон недели. Нажмите на свободное время и впишите предмет. Для разовой замены используйте «Только эта дата».',
+          'В «Расписание → Вручную» выберите день. Нажимайте на блоки или перетаскивайте их в строки. Время и кабинеты можно исправить ниже. Для разовой замены выберите «Только эта дата → Изменить день».',
         ],
         [
           'Как распознать таблицу?',
-          'Выберите импорт, обрежьте снимок до нужного класса и нажмите «Распознать». Проверьте столбцы, номера и время. Каждая строка — номер, интервал, предмет, кабинет. Для нескольких дней добавьте заголовки Пн, Вт и т. д.',
+          'В «Расписание → Импорт» выберите один столбец класса или сетку на 5–6 дней. Обрежьте до предметов без шапки и номеров. Укажите число строк, нажмите «Распознать» и сверьте каждую строку с фото. Для таблицы с названиями дней выберите «Авто».',
         ],
         [
           'Как отменить выполнение ДЗ?',
@@ -116,12 +117,13 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.8</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.9</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          ['3.9', 'Конструктор из блоков, распознавание ячеек, плавное пламя и навигация жестом.'],
           [
             '3.8',
             'Секундомер и таймер с паузой, огонь в альбомном режиме, новые оформления и динамика пробников.',
@@ -180,6 +182,9 @@ export async function extraAction(c, a, x) {
     case 'photo':
       importer(c, +x || 0);
       break;
+    case 'week-files':
+      weekFiles(c);
+      return true;
     case 'share':
       share(c);
       break;

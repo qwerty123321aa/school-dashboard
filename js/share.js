@@ -98,14 +98,24 @@ function ics(s, d) {
   return [...lines, 'END:VCALENDAR', ''].join('\r\n');
 }
 export function share(c) {
+  c.modal(
+    'Поделиться',
+    '<div id="qr" role="img" aria-label="QR-код для открытия School Dashboard"></div>',
+    () => false,
+  );
+  const code = window.qrcode(0, 'M');
+  code.addData(link);
+  code.make();
+  document.querySelector('#qr').innerHTML = code.createSvgTag(6, 24);
+}
+export function weekFiles(c) {
   const d = add(c.date(), -(weekday(c.date()) + 6) % 7),
     s = clean(template(c.data(), d));
   const json = new File([JSON.stringify(s, null, 2)], 'week.json', { type: 'application/json' });
   c.modal(
-    'Поделиться',
-    empty('QR-код открывает приложение без данных.') +
-      '<div id="qr"></div>' +
-      btn('link', 'Скопировать ссылку') +
+    'Файлы расписания',
+
+    btn('link', 'Скопировать ссылку') +
       '<section id="print"><h2>Шаблон недели с ' +
       d +
       '</h2>' +
@@ -154,10 +164,6 @@ export function share(c) {
         : { text: document.querySelector('#print').innerText, url: link },
     ),
   );
-  const code = window.qrcode(0, 'M');
-  code.addData(link);
-  code.make();
-  document.querySelector('#qr').innerHTML = code.createSvgTag(4, 16);
 }
 export function openWeek(c) {
   c.modal(

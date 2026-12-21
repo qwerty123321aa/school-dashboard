@@ -1,3 +1,4 @@
+import { navigation } from './navigation.js';
 import { schoolArt, schoolPicker, applySchool, schools } from './schools.js';
 import { resolveScheduleMoves } from './schedule-conflicts.js';
 import { exchange, bindLessons, dayEditor } from './day-edit.js';
@@ -51,6 +52,7 @@ let page = 'home',
   saveForm;
 const app = $('#app'),
   nav = $('#nav'),
+  renderTabs = navigation(nav),
   sheet = $('#sheet');
 let revertLatest;
 async function undoable(fn, title, message, label = 'Отменить', action = 'undo-latest') {
@@ -585,10 +587,13 @@ function render() {
         .replaceAll('урока', 'пары');
     }
   }
-  nav.innerHTML = Object.entries(names)
-    .filter(([k]) => k !== 'exam' || data.mode !== 'Отключены')
-    .map(([k, v]) => btn('tab', icon(k) + '<span>' + v + '</span>', k, active === k ? 'here' : ''))
-    .join('');
+  renderTabs(
+    Object.entries(names)
+      .filter(([k]) => k !== 'exam' || data.mode !== 'Отключены')
+      .map(([k, v]) => btn('tab', icon(k) + '<span>' + v + '</span>', k))
+      .join(''),
+    active,
+  );
   for (const b of app.querySelectorAll('button.iconbtn'))
     b.setAttribute(
       'aria-label',

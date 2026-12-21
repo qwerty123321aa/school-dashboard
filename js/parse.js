@@ -1,7 +1,31 @@
-import { days, short, weekday, add, template, validBells, lessons, bells } from './calendar.js';
+import { hhmm } from './planning.js';
+import { days, short, weekday, add, template, minute, validBells, lessons, bells } from './calendar.js';
 
-const key = (v) => v.toLowerCase().replace(/[\s.,\-:—]+/g, '');
+export const key = (v) =>
+  v
+    .toLowerCase()
+    .replace(/[abcehkmoptxy]/g, (ch) => 'авсенкмортху'['abcehkmoptxy'.indexOf(ch)])
+    .replace(/[\s.,\-:—]+/g, '');
 const dict = [
+  ['вероятн', 'Вероятность и статистика'],
+  ['вероят', 'Вероятность и статистика'],
+  ['вер и стат', 'Вероятность и статистика'],
+  ['лит', 'Литература'],
+  ['биол', 'Биология'],
+  ['геогр', 'География'],
+  ['хим', 'Химия'],
+  ['инд.пр', 'Индивидуальный проект'],
+  ['рус', 'Русский язык'],
+  ['руск', 'Русский язык'],
+  ['русс', 'Русский язык'],
+  ['матем', 'Математика'],
+  ['англ яз', 'Английский язык'],
+  ['общест', 'Обществознание'],
+  ['о6щ', 'Обществознание'],
+  ['з.общ', 'Обществознание'],
+  ['ф-ра', 'Физкультура'],
+  ['обзр', 'ОБЗР'],
+  ['информ', 'Информатика'],
   ['общ', 'Обществознание'],
   ['э общ', 'Обществознание'],
   ['физ-ра', 'Физкультура'],
@@ -22,9 +46,10 @@ export const dayIndex = (v) => days.findIndex((d, i) => [key(d), key(short[i])].
 export const modes = ['Неделя', 'Один день', 'Разовые изменения', 'Замены', 'Отмена', 'Кабинеты', 'Звонки'];
 export const scopes = ['На дату', 'На период', 'Каждую неделю'];
 const clock = (t) => t.replace('.', ':').padStart(5, '0');
-export function parse(text, s, mode) {
-  const map = new Map(
+export function subjectMap(s) {
+  return new Map(
     [
+      ...dict.map(([, v]) => [v, v]),
       ...dict,
       ...s.week
         .flat()
@@ -33,12 +58,19 @@ export function parse(text, s, mode) {
       ...s.aliases,
     ].map(([a, b]) => [key(a), b]),
   );
+}
+export function parse(text, s, mode) {
+  const map = subjectMap(s);
   const rows = [],
     errors = [];
   let day = -1,
     i = 0;
   for (let line of text.split(/\n/)) {
-    line = line.trim();
+    line = line
+      .trim()
+      .replace(/\s*[|]\s*$/, '')
+      .replace(/^[|]\s*/, '')
+      .replace(/\t+/g, ' ');
     if (!line) continue;
     const first = line.split(/[ :;,]/)[0],
       w = dayIndex(first);
@@ -62,6 +94,8 @@ export function parse(text, s, mode) {
       .replace(/^[-—: ]+/, '')
       .replace(/^.*(?:→|->|вместо .*? на )\s*/i, '')
       .trim();
+    const glued = line.match(/^(.+?)(\d{1,4}[а-яa-z]?)$/i);
+    if (glued && map.has(key(glued[1]))) line = glued[1].trim() + ' ' + glued[2];
     const rm = line.match(/(?:^|\s+)(?:каб(?:инет)?\.?\s*|№\s*|\|\s*)(.+)$|(?:^|\s+)(\d{1,4}[а-яa-z]?)$/i);
     const room = (rm?.[1] || rm?.[2] || '').trim();
     if (rm) line = line.slice(0, rm.index).trim();
@@ -69,6 +103,7 @@ export function parse(text, s, mode) {
     const name = map.get(key(line)) || line;
     if (
       !i ||
+      (line + room).includes('?') ||
       (mode === 6 && (!time || line.match(/\d/))) ||
       (mode === 5 && !room) ||
       (mode !== 6 && mode !== 5 && !cancel && !name) ||
@@ -136,7 +171,8 @@ export function table(words, fallback) {
     )
     .join('\n');
 }
-export function changes(s, rows, { scope, from, to, mode }) {
+export function changes(s, rows, { scope, from, to, mode, generate }) {
+  const predicted = new Map();
   const result = [],
     used = new Set();
   const dates =
@@ -159,21 +195,48 @@ export function changes(s, rows, { scope, from, to, mode }) {
         loc = (weekly ? days[w] : d) + ' · ' + row.slot;
       if (used.has(loc)) throw Error('Повторяется строка ' + loc);
       used.add(loc);
-      if (row.time && row.time !== times[i])
+      function setTime(j, time) {
         result.push({
-          label: loc + ' · Время ' + (times[i] || '—') + ' → ' + row.time,
+          label: (weekly ? days[w] : d) + ' · ' + (j + 1) + ' · Время ' + (times[j] || '—') + ' → ' + time,
           apply(n) {
             const target = weekly ? template(n, d).bells[w] : (n.specialBells[d] ??= [...bells(n, d)]);
-            target[i] = row.time;
+            target[j] = time;
           },
         });
+      }
+      if (row.time && row.time !== times[i]) setTime(i, row.time);
+      if (generate && mode < 4 && !row.cancel) {
+        if (i > 60) throw Error('Проверьте номер урока.');
+        const group = weekly ? w : d;
+        if (!predicted.has(group)) {
+          const planned = [...times];
+          for (const other of rows)
+            if (other.time && (other.day === w || other.day < 0)) planned[other.slot - 1] = other.time;
+          predicted.set(group, planned);
+        }
+        const planned = predicted.get(group);
+        for (let j = 0; j <= i; j++)
+          if (!planned[j]) {
+            const start = j ? minute(planned[j - 1].slice(6)) + generate.gap : minute(generate.first);
+            if (!Number.isFinite(start) || start + generate.length >= 1440)
+              throw Error('Проверьте длительность уроков и перемен.');
+            if (!j) {
+              const morning =
+                !weekly && Object.hasOwn(s.morningDates, d) ? s.morningDates[d] : base.morning[w];
+              if (morning && start < minute(morning[2]))
+                throw Error(days[w] + ' · первое занятие должно начаться после ' + morning[2]);
+            }
+            planned[j] = hhmm(start) + '-' + hhmm(start + generate.length);
+            setTime(j, planned[j]);
+          }
+      }
       if (mode === 6) continue;
       if (mode === 5 && !old) throw Error(loc + ' · нет урока для смены кабинета');
       const next = row.cancel
         ? null
         : {
             name: mode === 5 ? old.name : row.name,
-            room: row.room || (old?.name === row.name ? old.room : ''),
+            room: row.explicitRoom ? row.room : row.room || (old?.name === row.name ? old.room : ''),
           };
       if ((!next && !old) || (next?.name === old?.name && next?.room === old?.room)) continue;
       const moved = next && items.findIndex((v) => v?.name === next.name);

@@ -1,3 +1,4 @@
+import { blocks } from './blocks.js';
 import { add, bells, lessons, validBells, minute, weekday, template, days, validDate } from './calendar.js';
 import { hhmm } from './planning.js';
 import { esc, field, btn, save, dateText } from './ui.js';
@@ -115,16 +116,21 @@ export function dayEditor(c, d, weekly) {
       renumber();
     }
   };
-  form.querySelector('.append-slot').onclick = () => {
+  const append = (focus = false) => {
     const end = [...list.querySelectorAll('[name=end]')].at(-1)?.value;
-    const start = end ? minute(end) + 10 : 480;
+    const duration = ['Вуз', 'Колледж'].includes(s.level) ? 90 : 40;
+    const start = end ? minute(end) + 10 : minute(first);
     list.insertAdjacentHTML(
       'beforeend',
-      row(null, start + 40 < 1440 ? hhmm(start) + '-' + hhmm(start + 40) : '-'),
+      row(null, start + duration < 1440 ? hhmm(start) + '-' + hhmm(start + duration) : '-'),
     );
     renumber();
-    list.lastElementChild.querySelector('input').focus();
+    if (focus) list.lastElementChild.querySelector('input').focus();
   };
+  const morning = !weekly && Object.hasOwn(s.morningDates, d) ? s.morningDates[d] : v.morning[w];
+  const first = morning ? hhmm(minute(morning[2]) + 5) : s.shift === 'Вторая' ? '14:00' : '08:00';
+  form.querySelector('.append-slot').onclick = () => append(true);
+  blocks(form, list, s, append, first);
   form.querySelector('.load-day').onclick = () => {
     const date = form.elements.copy.value;
     if (!validDate(date)) return c.error(Error('Укажите дату образца.'));

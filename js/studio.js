@@ -273,14 +273,15 @@ export function studio(ctx) {
       exam: section(
         'Подготовка · ' + s.mode,
         panel(
-          '<div class="spread"><strong>' +
+          '<div class="exam-summary"><div class="spread"><strong>' +
             ep.done +
             ' из ' +
             ep.total +
             ' выполнено</strong><b>' +
             (ep.pct === null ? '—' : ep.pct + '%') +
             '</b></div>' +
-            meter(ep.pct),
+            meter(ep.pct) +
+            '</div>',
         ),
         btn('tab', 'Предметы', 'exam', 'textbtn'),
       ),
@@ -691,10 +692,12 @@ export function studio(ctx) {
       section(
         dateText(d),
         timeline(d) +
+          '<div class="calendar-deadlines">' +
           rows(
             of('task').filter((r) => r.date === d),
             'Дедлайнов нет.',
-          ),
+          ) +
+          '</div>',
         btn('calendar-view', 'Уроки', 'week', 'textbtn'),
       ) +
       shortcuts

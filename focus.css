@@ -41,7 +41,24 @@ html[data-page='focus'] #app > .panel:has(.energy) {
   width: 100%;
   height: auto;
   transform: scale(var(--size));
-  transition: transform 1s linear;
+  filter: brightness(var(--luminance, 1));
+  transition:
+    transform 1.4s ease,
+    filter 1.4s ease;
+  overflow: visible;
+}
+.energy[data-paused='true'] .ember {
+  opacity: 0.76;
+}
+.energy .ember::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 10% 12% -5%;
+  opacity: var(--heat);
+  background: radial-gradient(closest-side, #ffb018ed, #ff460559 63%, transparent);
+  transition: opacity 1.4s ease;
+  pointer-events: none;
 }
 .energy[data-mode='break'] .ember {
   filter: hue-rotate(164deg);
