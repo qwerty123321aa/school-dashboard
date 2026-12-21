@@ -1,70 +1,118 @@
 import { esc, fmtMin } from './ui.js';
-import { local } from './calendar.js';
-export function phase(timer, now = Date.now()) {
-  const total = timer.minutes * 60,
-    elapsed = Math.min(total, Math.max(0, Math.floor((now - timer.start) / 1000)));
-  const stage = timer.mode === 'focus' ? Math.floor(elapsed / 600) : 0;
-  return { stage, left: total - elapsed, progress: elapsed / total, elapsed };
+import { local, epoch, add } from './calendar.js';
+
+export function paused(timer) {
+  return timer?.pauses?.at(-1)?.[1] === null;
 }
-const flame =
-  '<svg class="energy-fire" viewBox="0 0 52 62" aria-hidden="true"><path fill="currentColor" d="M25 1C39 11 43 23 40 31Q45 29 47 21C62 54 35 65 19 60C1 55 -4 35 11 19Q10 30 18 31C15 16 28 13 25 1Z"/><path fill="#fff5c3" d="M27 29C33 38 41 45 34 54C28 61 14 57 16 46Q16 42 21 38Q21 43 24 43Z"/></svg>';
+export function togglePause(timer, now = Date.now()) {
+  const pauses = (timer.pauses ??= []);
+  if (paused(timer)) pauses.at(-1)[1] = Math.max(now, pauses.at(-1)[0]);
+  else pauses.push([Math.max(now, pauses.at(-1)?.[1] ?? timer.start), null]);
+}
+
+export function phase(timer, now = Date.now()) {
+  const watch = timer.mode === 'watch';
+  const total = watch ? Infinity : timer.minutes * 60;
+  const idle = (timer.pauses ?? []).reduce((ms, [a, b]) => ms + Math.max(0, Math.min(b ?? now, now) - a), 0);
+  const elapsed = Math.min(total, Math.max(0, Math.floor((now - timer.start - idle) / 1000)));
+  const stage = timer.mode === 'break' ? 0 : Math.floor(elapsed / 600);
+  return {
+    stage,
+    left: total - elapsed,
+    progress: watch ? elapsed / (elapsed + 1200) : elapsed / total,
+    elapsed,
+  };
+}
+
+// Accumulate only active intervals and attribute each to the local day on which it happened.
+export function studyDays(timer, now = Date.now()) {
+  const days = new Map();
+  if (timer.mode === 'break') return days;
+  let start = timer.start,
+    budget = timer.mode === 'watch' ? Infinity : timer.minutes * 60000;
+  for (const [a, b] of [...(timer.pauses ?? []), [now, null]]) {
+    const end = Math.min(a, now, start + budget);
+    while (start < end) {
+      const date = local(new Date(start)).date;
+      const stop = Math.min(end, epoch(add(date, 1)));
+      if (stop <= start) throw Error('Проверьте часовой пояс.');
+      days.set(date, (days.get(date) || 0) + (stop - start));
+      budget -= stop - start;
+      start = stop;
+    }
+    if (!budget || b === null || b >= now) break;
+    start = b;
+  }
+  return days;
+}
+
+export function timeDisplay(seconds) {
+  const digits = (n) => String(n).padStart(2, '0');
+  return (
+    (seconds >= 3600 ? digits(Math.floor(seconds / 3600)) + ':' : '') +
+    digits(Math.floor(seconds / 60) % 60) +
+    ':' +
+    digits(seconds % 60)
+  );
+}
 export function energy(s, t) {
   const today = local().date;
-  const minutes = Math.floor(
-    s.records.filter((r) => r.type === 'log' && r.date === today).reduce((a, r) => a + r.minutes, 0),
-  );
-  return (
-    '<div class="energy" data-mode="' +
-    (t?.mode || 'idle') +
-    '"><div class="energy-ring">' +
-    '<svg viewBox="0 0 300 300" class="energy-arc" aria-hidden="true"><circle cx="150" cy="150" r="132" stroke-width="9" stroke="currentColor" opacity=".14"/><circle cx="150" cy="150" r="146" stroke-width="4" stroke="currentColor" pathLength="120" stroke-dasharray=".32 1.68"/><circle class="progress-arc" cx="150" cy="150" r="132" stroke-width="10" stroke-linecap="round" stroke="currentColor" pathLength="100" stroke-dasharray="100" transform="rotate(-90 150 150)"/></svg>' +
-    '<div class="energy-dot"></div>' +
-    flame +
-    '<strong id="focus-clock">' +
-    (t ? '…' : '25:00') +
-    '</strong><small>' +
-    esc(t?.mode === 'break' ? 'Перерыв' : t?.subject || 'Концентрация') +
-    '</small></div>' +
-    '<div id="energy-text" role="status">' +
-    (t ? '' : 'Каждые 10 минут фокуса пламя становится ярче') +
-    '</div>' +
-    '<div class="energy-tally">За сегодня записано · ' +
-    fmtMin(minutes) +
-    '</div></div>'
-  );
+  const minutes = s.records
+    .filter((r) => r.type === 'log' && r.date === today)
+    .reduce((a, r) => a + r.minutes, 0);
+  const animated =
+    t &&
+    !paused(t) &&
+    s.look?.motion !== 'Минимум' &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const label = t?.mode === 'break' ? 'Перерыв' : t?.mode === 'watch' ? 'Секундомер' : 'Таймер';
+  return `<div class="energy" data-mode="${t?.mode || 'idle'}" data-paused="${paused(t)}">
+    <div class="hearth">
+      <div class="ember"><img class="energy-fire" src="./icons/fire.${animated ? 'webp' : 'png'}" alt=""></div>
+      <strong id="focus-clock" role="timer">${t ? '…' : '25:00'}</strong>
+      <small>${paused(t) ? 'Пауза · ' : ''}${label}${t?.subject ? ' · ' + esc(t.subject) : ''}</small>
+    </div>
+    <div id="energy-text" role="status">${t ? '' : 'Чем дольше занимаешься, тем ярче огонь'}</div>
+    <div class="energy-tally">За сегодня записано · ${fmtMin(minutes)}</div></div>`;
 }
 export function paintEnergy(t) {
   const el = document.querySelector('.energy');
   if (!el || !t) return;
-  const { stage, left, progress } = phase(t);
+  const { stage, left, elapsed, progress } = phase(t);
   const clock = el.querySelector('#focus-clock');
-  clock.textContent =
-    String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
-  el.querySelector('.progress-arc').style.strokeDashoffset = 100 * (1 - progress);
-  el.style.setProperty('--sweep', progress * 360 + 'deg');
+  const text = timeDisplay(t.mode === 'watch' ? elapsed : left);
+  if (clock.textContent === text) return;
+  clock.textContent = text;
+  clock.classList.toggle('long', text.length > 5);
+  const heat = t.mode === 'break' ? 0.15 : progress;
+  el.style.setProperty('--size', 0.52 + heat * 0.48);
+  el.style.setProperty('--heat', 0.18 + heat * 0.75);
   if (el.dataset.stage === String(stage)) return;
   el.dataset.stage = String(stage);
-  const pause = t.mode === 'break';
-  const tone = stage ? Math.max(5, 51 - 5 * stage) : 0;
-  el.style.setProperty('--heat', pause ? '#7ce4fb' : stage ? 'hsl(' + tone + ' 99% 63%)' : '#dbff55');
-  el.classList.toggle('lit', stage > 0);
-  const text = pause
-    ? 'Расслабьте плечи и дайте глазам отдохнуть.'
-    : stage
-      ? stage * 10 +
-        ' мин фокуса · ' +
-        ['Так держать!', 'Отличный темп!', 'Есть прогресс!', 'Шаг за шагом!'][(stage - 1) % 4]
-      : t.minutes > 10
-        ? 'Первое пламя через 10 минут'
-        : 'Одна задача. Один подход.';
-  el.querySelector('#energy-text').textContent = text;
-  if (
-    stage &&
-    document.documentElement.dataset.motion !== '1' &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-    el.querySelector('.energy-fire').animate(
-      [{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }],
-      { duration: 850 },
-    );
+  el.querySelector('#energy-text').textContent =
+    t.mode === 'break'
+      ? 'Дай глазам отдохнуть'
+      : stage
+        ? stage * 10 +
+          ' мин фокуса · ' +
+          ['Так держать!', 'Отличный темп!', 'Есть прогресс!', 'Шаг за шагом!'][(stage - 1) % 4]
+        : 'Время для одного дела';
+}
+
+export function bindLandscape(root) {
+  const horizontal = matchMedia('(orientation: landscape)');
+  const html = document.documentElement;
+  horizontal.addEventListener('change', () => html.removeAttribute('data-controls'));
+  root.addEventListener('click', (event) => {
+    if (
+      horizontal.matches &&
+      event.target.closest('.panel:has(.energy:not([data-mode="idle"]))') &&
+      !event.target.closest('button')
+    )
+      html.toggleAttribute('data-controls');
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && horizontal.matches && html.dataset.page === 'focus')
+      html.setAttribute('data-controls', '');
+  });
 }

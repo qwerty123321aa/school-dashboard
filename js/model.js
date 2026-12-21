@@ -1,3 +1,4 @@
+import { schools } from './schools.js';
 import { clocks, faces } from './faces.js';
 import { validWallpaper } from './wallpaper.js';
 import { validDate, validBells, initial, local } from './calendar.js';
@@ -112,15 +113,25 @@ export function validate(s) {
   check(
     s.timer === null ||
       (s.timer &&
-        ['focus', 'break'].includes(s.timer.mode) &&
+        ['focus', 'break', 'watch'].includes(s.timer.mode) &&
         number(s.timer.start, 0, 9e12) &&
-        Number.isInteger(s.timer.minutes) &&
-        number(s.timer.minutes, 1, 180) &&
+        (s.timer.mode === 'watch' ||
+          (Number.isInteger(s.timer.minutes) && number(s.timer.minutes, 1, 180))) &&
+        (s.timer.pauses === undefined ||
+          (Array.isArray(s.timer.pauses) &&
+            s.timer.pauses.every(
+              (pair, i, all) =>
+                Array.isArray(pair) &&
+                pair.length === 2 &&
+                number(pair[0], i ? all[i - 1][1] : s.timer.start, 9e12) &&
+                (pair[1] === null ? i === all.length - 1 : number(pair[1], pair[0], 9e12)),
+            ))) &&
         text(s.timer.subject, 70) &&
         typeof s.timer.ege === 'boolean'),
   );
   const design = (v) =>
     v &&
+    (v.school === undefined || Object.hasOwn(schools, v.school)) &&
     ['Стандарт', 'Orbit', 'Paper', 'Aurora', 'Mono'].includes(v.style) &&
     (v.cards === undefined || faces.includes(v.cards)) &&
     ['Лента', 'Шкала', 'Ежедневник'].includes(v.view) &&

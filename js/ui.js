@@ -108,8 +108,10 @@ export function monthGrid(date, badges, act) {
     '</div></div>'
   );
 }
-export const fmtMin = (n) =>
-  n >= 60 ? Math.floor(n / 60) + ' ч ' + Math.round(n % 60) + ' мин' : Math.round(n) + ' мин';
+export const fmtMin = (n) => {
+  const total = Math.round(n);
+  return total >= 60 ? Math.floor(total / 60) + ' ч ' + (total % 60) + ' мин' : total + ' мин';
+};
 export const tabs = (act, items, selected) =>
   '<div class="segments">' +
   items.map(([k, v]) => btn(act, esc(v), k, k === selected ? 'selected' : '')).join('') +

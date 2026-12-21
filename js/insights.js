@@ -196,13 +196,16 @@ export function report(s, d, monthly, chart) {
     dates = [];
   for (let x = start; monthly ? x.slice(0, 7) === start.slice(0, 7) : dates.length < 7; x = add(x, 1))
     dates.push(x);
-  const a = s.records.filter((v) => dates.includes(v.date)),
+  const through = local().date;
+  const a = s.records.filter((v) => dates.includes(v.date) && v.date <= through),
     logs = a.filter((x) => x.type === 'log'),
     grades = a.filter((x) => x.type === 'grade'),
     goals = s.records.filter((x) => x.type === 'goal');
-  const series = dates.map((k) => ({ label: dateText(k), ...dailyMinutes(s, k), date: k }));
-  const complete = s.records.filter((x) => x.type === 'task' && x.done && dates.includes(x.finished)),
-    today = local().date;
+  const series = dates.map((k) => ({ label: dateText(k), ...dailyMinutes(s, k, through), date: k }));
+  const complete = s.records.filter(
+      (x) => x.type === 'task' && x.done && dates.includes(x.finished) && x.finished <= through,
+    ),
+    today = through;
   const available = sum(dates, (x) => sum(free(s, x), ([a, b]) => b - a)),
     work = sum(
       open(s).filter((r) => r.date <= dates.at(-1)),

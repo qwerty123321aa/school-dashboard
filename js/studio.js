@@ -1,13 +1,12 @@
 import { visitGreetings } from './greetings.js';
 import { bindTaskGestures } from './task-gestures.js';
 import { finishTask, cancelButton, cancelCompletion, completed } from './completion.js';
-import { energy, paintEnergy } from './energy.js';
+import { energy, paintEnergy, phase, paused, togglePause, studyDays } from './energy.js';
 import { subjectHeader, examArt, quickChecks, completeExam, coursePalette, kinds } from './exam-board.js';
 import { journal, quickEvent, journalNote } from './journal.js';
 import { designDashboard } from './faces.js';
 import { asLand } from './land.js';
 import { tomorrow } from './calendar.js';
-import { epoch } from './calendar.js';
 import { weekMinutes, details, configure as examSettings } from './exams.js';
 import { widgets, board, report } from './insights.js';
 import { extraPage } from './hub.js';
@@ -109,7 +108,7 @@ function chart(series, max, caption) {
     esc(series[0].label) +
     (series.length > 1 ? ' — ' + esc(series.at(-1).label) : '') +
     '</figcaption><output aria-live="polite">' +
-    esc(series.at(-1).info) +
+    esc((series.findLast((x) => x.current) ?? series.at(-1)).info) +
     '</output></figure>'
   );
 }
@@ -168,9 +167,9 @@ export function studio(ctx) {
           '% · ' +
           Math.round(minutes) +
           ' / ' +
-          cfg.Math.round(minutes) +
+          cfg.minutes +
           ' мин'
-        : 'За неделю · ' + minutes + ' мин') +
+        : 'За неделю · ' + Math.round(minutes) + ' мин') +
       '</div>'
     );
   }
@@ -701,7 +700,25 @@ export function studio(ctx) {
       shortcuts
     );
   }
+  function scoreTrend(mock) {
+    if (mock.length < 2) return '';
+    const latest = mock.at(-1).score,
+      prev = mock.at(-2).score,
+      delta = latest - prev;
+    const label =
+      delta === 0 ? 'Без изменений' : delta > 0 ? 'Рост на ' + delta : 'Снижение на ' + Math.abs(delta);
+    return (
+      '<div class="score-trend"><span>Последние два пробника</span><strong>' +
+      prev +
+      ' → ' +
+      latest +
+      ' · ' +
+      label +
+      '</strong></div>'
+    );
+  }
   function analytics() {
+    const currentDay = today();
     const d = ctx.date(),
       dates =
         statsScope === 'Месяц'
@@ -711,16 +728,19 @@ export function studio(ctx) {
           : Array.from({ length: statsScope === 'День' ? 1 : 7 }, (_, i) =>
               statsScope === 'День' ? d : add(monday(d), i),
             ),
-      tot = dates.map((k) => dailyMinutes(data(), k)),
+      tot = dates.map((k) => dailyMinutes(data(), k, currentDay)),
       sum = (k) => tot.reduce((a, r) => a + r[k], 0),
       list = of('task');
-    const series = tot.map((r, i) => ({
-      value: r.actual,
-      label: dateText(dates[i]),
-      info: dateText(dates[i]) + ' · факт ' + fmtMin(r.actual) + ' · план ' + fmtMin(r.planned),
-    }));
+    const series = tot
+      .map((r, i) => ({
+        value: Math.round(r.actual),
+        current: dates[i] === d,
+        label: dateText(dates[i]),
+        info: dateText(dates[i]) + ' · факт ' + fmtMin(r.actual) + ' · план ' + fmtMin(r.planned),
+      }))
+      .filter((_, i) => dates[i] <= currentDay);
     const subject = subjectFilter && subjects.includes(subjectFilter) ? subjectFilter : subjects[0],
-      mock = sort(of('mock').filter((r) => r.subject === subject));
+      mock = sort(of('mock').filter((r) => r.subject === subject && r.date <= currentDay));
     return (
       heading('Аналитика', 'Учебная нагрузка и результаты') +
       tabs(
@@ -743,7 +763,7 @@ export function studio(ctx) {
         'Задания',
         panel(
           '<div class="spread"><span>Завершено за период</span><b>' +
-            list.filter((r) => dates.includes(r.finished)).length +
+            list.filter((r) => r.done && r.finished <= currentDay && dates.includes(r.finished)).length +
             '</b></div><div class="spread"><span>Просрочено сейчас</span><b>' +
             list.filter((r) => due(r)).length +
             '</b></div>',
@@ -751,7 +771,7 @@ export function studio(ctx) {
       ) +
       (subjects.length
         ? section(
-            'Прогресс по предметам',
+            'Прогресс по предметам за всё время',
             subjects
               .map((s, i) => {
                 const p = progress(schoolTasks(records(), s));
@@ -767,6 +787,7 @@ export function studio(ctx) {
           section(
             'Динамика пробников',
             toolbar('Предмет', subjects, subject) +
+              scoreTrend(mock) +
               chart(
                 mock.map((r) => ({
                   value: r.score,
@@ -792,7 +813,7 @@ export function studio(ctx) {
         .reverse()
         .find((r) => r.type === 'log' && r.taskId && records().some((v) => v.id === r.taskId && !v.done));
     return (
-      heading('Концентрация', 'Pomodoro') +
+      '<h1 class="focus-heading">Концентрация</h1>' +
       panel(
         energy(data(), t) +
           '<div class="quick energy-actions">' +
@@ -803,8 +824,10 @@ export function studio(ctx) {
               '</strong>'
             : '') +
           (t
-            ? btn('focus-stop', t.mode === 'focus' ? 'Завершить сессию' : 'Завершить перерыв', '', 'primary')
-            : btn('focus-start', 'Начать фокус', 'focus', 'primary') +
+            ? btn('focus-toggle', paused(t) ? 'Продолжить' : 'Пауза') +
+              btn('focus-stop', t.mode === 'break' ? 'Завершить перерыв' : 'Завершить сессию', '', 'primary')
+            : btn('focus-start', 'Таймер', 'focus', 'primary') +
+              btn('focus-start', 'Секундомер', 'watch') +
               btn('focus-start', 'Перерыв', 'break')) +
           '</div>',
       ) +
@@ -926,39 +949,33 @@ export function studio(ctx) {
   async function stopFocus(expected, resume) {
     const t = data().timer;
     if (!t || (expected && expected !== t.start)) return;
-    const end = Math.min(Date.now(), t.start + t.minutes * 60000);
+    const sessions = studyDays(t);
     await ctx.update((n) => {
       n.timer = null;
       const task = n.records.find((v) => v.id === t.taskId);
       if (task && resume !== undefined) task.resume = resume;
-      if (t.mode !== 'focus') return;
-      let start = t.start;
-      while (start + 999 < end) {
-        const d = local(new Date(start)).date,
-          midnight = epoch(add(d, 1)),
-          stop = Math.min(end, midnight);
-        if (stop - start >= 1000)
-          n.records.push({
-            type: 'log',
-            id: crypto.randomUUID(),
-            title: task?.title || 'Сессия концентрации',
-            ...(task ? { taskId: task.id } : {}),
-            date: d,
-            body: '',
-            subject: t.subject,
-            ege: t.ege,
-            minutes: (stop - start) / 60000,
-          });
-        start = stop;
+      for (const [date, ms] of sessions) {
+        if (ms < 1000) continue;
+        n.records.push({
+          type: 'log',
+          id: crypto.randomUUID(),
+          title: task?.title || (t.mode === 'watch' ? 'Секундомер' : 'Сессия концентрации'),
+          ...(task ? { taskId: task.id } : {}),
+          date,
+          body: '',
+          subject: t.subject,
+          ege: t.ege,
+          minutes: ms / 60000,
+        });
       }
-    }, 'Сессия Pomodoro');
+    }, 'Завершение сессии');
   }
   let finishing = false,
     lastReminder = '';
   function tick() {
     const t = data().timer;
     if (t) {
-      const left = Math.max(0, Math.ceil((t.start + t.minutes * 60000 - Date.now()) / 1000));
+      const { left } = phase(t);
       paintEnergy(t);
       if (!left && !finishing && !ctx.busy()) {
         finishing = true;
@@ -1231,32 +1248,42 @@ export function studio(ctx) {
           () => true,
         );
         break;
+      case 'focus-toggle':
+        if (data().timer && phase(data().timer).left > 0)
+          await ctx.update(
+            (n) => togglePause(n.timer),
+            paused(data().timer) ? 'Продолжение сессии' : 'Пауза',
+          );
+        break;
       case 'focus-start':
+        if (data().timer) throw Error('Сначала завершите текущую сессию.');
         ctx.modal(
-          x === 'break' ? 'Перерыв' : 'Новая сессия',
-          field(
-            'minutes',
-            'Длительность, мин',
-            'number',
-            x === 'break' ? 5 : 25,
-            'required min="1" max="180"',
-          ) +
-            (x === 'focus'
+          x === 'break' ? 'Перерыв' : x === 'watch' ? 'Секундомер' : 'Таймер',
+          (x === 'watch'
+            ? ''
+            : field(
+                'minutes',
+                'Длительность, мин',
+                'number',
+                x === 'break' ? 5 : 25,
+                'required min="1" max="180"',
+              )) +
+            (x !== 'break'
               ? select('subject', 'Предмет', ['', ...allSubjects(data())], '') +
                 '<label class="check"><input type="checkbox" name="ege">Подготовка к экзамену</label>'
               : '') +
-            save,
+            '<footer><button type="submit" class="primary">Начать</button></footer>',
           (f) =>
             ctx.update(
               (n) =>
                 (n.timer = {
                   mode: x,
                   start: Date.now(),
-                  minutes: Number(f.get('minutes')),
+                  ...(x === 'watch' ? {} : { minutes: Number(f.get('minutes')) }),
                   subject: f.get('subject') || '',
                   ege: f.has('ege'),
                 }),
-              'Начало Pomodoro',
+              x === 'watch' ? 'Запуск секундомера' : 'Запуск таймера',
             ),
         );
         break;

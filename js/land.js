@@ -16,7 +16,7 @@ export function variant(s) {
 export const asLand = (look) => ({ ...look, cards: 'ЕГЭLAND', style: 'Стандарт' });
 export function themes(value, instant = false) {
   return (
-    '<div class="land-modes" role="group" aria-label="Тема ЕГЭLAND">' +
+    '<div class="land-modes" role="group" aria-label="Цветовая тема">' +
     Object.keys(variants)
       .map((id) => {
         const body =

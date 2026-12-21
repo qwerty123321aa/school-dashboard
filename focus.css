@@ -1,0 +1,163 @@
+.focus-heading {
+  text-align: center;
+  font: 750 clamp(1.6rem, 6.6vw, 2.1rem) / 1.2 var(--sd-type);
+  margin: 16px 0;
+}
+html[data-page='focus'] #app > .panel:has(.energy) {
+  padding: 22px 12px;
+  color: #fff9ef;
+  text-align: center;
+  background: linear-gradient(160deg, #211514, #110e14 65%);
+  overflow: hidden;
+  border-radius: 30px;
+}
+.energy {
+  --heat: 0.34;
+  --size: 0.73;
+}
+.hearth {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+}
+.ember {
+  position: relative;
+  isolation: isolate;
+  width: min(55vw, 25dvh, 245px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.ember:before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: radial-gradient(closest-side, #ff731c99, #fb330534 58%, transparent);
+  opacity: var(--heat);
+  transition: opacity 1s;
+}
+.energy-fire {
+  width: 100%;
+  height: auto;
+  transform: scale(var(--size));
+  transition: transform 1s linear;
+}
+.energy[data-mode='break'] .ember {
+  filter: hue-rotate(164deg);
+}
+#focus-clock {
+  font:
+    700 clamp(3.6rem, 15vw, 5.7rem) / 1.1 'Manrope',
+    system-ui;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+#focus-clock.long {
+  font-size: clamp(2rem, 10vw, 4.4rem);
+}
+.hearth small {
+  color: #ffd4aa;
+  font-size: 0.95rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  max-width: 95%;
+}
+#energy-text {
+  margin-top: 1.15rem;
+  font-size: 0.94rem;
+}
+.energy-tally {
+  color: #cebfb7;
+  font-size: 0.84rem;
+  margin: 5px 0 18px;
+}
+#app .energy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+#app .energy-actions button {
+  color: white;
+  background: #ffffff1a;
+  min-height: 48px;
+  padding: 12px 15px;
+  border-radius: 20px;
+  font-weight: 740;
+}
+#app .energy-actions .primary {
+  background: #ffaf62;
+  color: #211308;
+}
+#app .energy-actions strong {
+  flex-basis: 100%;
+}
+.score-trend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+.score-trend strong {
+  color: var(--fg-a);
+}
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-height: 550px) {
+  html[data-page='focus']:has(.energy:not([data-mode='idle'])):not([data-controls]) {
+    overflow: hidden;
+    background: black;
+    & body {
+      background: black;
+      overflow: hidden;
+    }
+    & #app {
+      padding: 0;
+      max-width: none;
+      margin: 0;
+    }
+    & #nav,
+    & #toast,
+    & #app > :not(.panel:has(.energy)),
+    & #app .energy-actions,
+    & #energy-text,
+    & .energy-tally,
+    & .hearth small {
+      display: none !important;
+    }
+    & #app > .panel:has(.energy) {
+      display: grid;
+      place-items: center;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: #000;
+      height: 100dvh;
+    }
+    & .hearth {
+      grid-template-columns: 34vw auto;
+      gap: 1vw;
+      width: 100vw;
+      height: 100dvh;
+      padding-inline: 5vw;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+    & .ember {
+      width: min(35vw, 76dvh);
+    }
+    & #focus-clock {
+      font-size: min(17vw, 49dvh);
+      line-height: 1.1;
+    }
+    & #focus-clock.long {
+      font-size: min(11vw, 38dvh);
+    }
+  }
+}

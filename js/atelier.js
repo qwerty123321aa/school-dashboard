@@ -1,3 +1,4 @@
+import { applySchool, schools } from './schools.js';
 import { clocks, clockOf, lessonFace, paintTime } from './faces.js';
 import { wallpaperPanel, veil } from './wallpaper.js';
 import { daily, local, add, minute } from './calendar.js';
@@ -7,6 +8,7 @@ const views = ['Лента', 'Шкала', 'Ежедневник'],
   icons = ['Цветные', 'Контурные', 'Монохромные'],
   motions = ['Как на телефоне', 'Минимум', 'Выразительные'];
 export const defaultLook = {
+  school: 'land',
   style: 'Стандарт',
   cards: 'ЕГЭLAND',
   view: views[0],
@@ -18,6 +20,7 @@ export const defaultLook = {
 export const look = (s) => asLand({ ...defaultLook, ...s.look, accent: s.accent, theme: variant(s) });
 export function applyLook(s, root = document.documentElement) {
   const x = look(s);
+  root.dataset.school = x.school;
   root.dataset.style = '';
   root.dataset.face = '6';
   root.dataset.display = String(views.indexOf(x.view));
@@ -46,7 +49,21 @@ export function atelier(c) {
     }
     c.modal(
       'Оформление',
-      themes(draft.theme) +
+      '<label>Дизайн интерфейса<select name="school">' +
+        Object.entries(schools)
+          .map(
+            ([k, label]) =>
+              '<option value="' +
+              k +
+              '" ' +
+              (draft.school === k ? 'selected' : '') +
+              '>' +
+              label +
+              '</option>',
+          )
+          .join('') +
+        '</select></label>' +
+        themes(draft.theme) +
         '<div id="face-sample"></div>' +
         combo('clock', 'Тип таймера', ['По дизайну', ...clocks.slice(0, -1)]) +
         btn('wallpaper', 'Фон и прозрачность', '', 'wall-open') +
@@ -76,6 +93,7 @@ export function atelier(c) {
       const f = new FormData(form);
       return {
         ...asLand(draft),
+        school: f.get('school'),
         theme: f.get('theme'),
         clock: f.get('clock'),
         view: f.get('view'),
@@ -85,10 +103,13 @@ export function atelier(c) {
     }
     function paint() {
       draft = read();
+      form.querySelector('.land-modes').dataset.preview = draft.school;
       const sample = form.querySelector('#face-sample');
       const subject = lesson || { name: 'Предмет', slot: 1, start: '08:00', end: '08:40', room: '' };
       applyLook({ look: draft, theme: draft.theme }, sample);
+      sample.removeAttribute('style');
       sample.dataset.theme = draft.theme;
+      applySchool(sample, draft.school, draft.theme);
       sample.style.setProperty('--photo-veil', veil(c.data().wallpaper, draft.theme));
       sample.innerHTML = lessonFace(
         { ...c.data(), look: draft },

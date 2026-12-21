@@ -150,14 +150,6 @@ html[data-face='6'] #app :is(.unit h2, .screenhead h1, .sd-heading strong, .sd-d
 html[data-face='6'] #app .screenhead h1 {
   font-size: 2rem;
 }
-html[data-face='6'] #app .sd-heading strong::before {
-  content: '[ ';
-  color: var(--sd-highlight);
-}
-html[data-face='6'] #app .sd-heading strong::after {
-  content: ' ]';
-  color: var(--sd-highlight);
-}
 html[data-face='6'] #app .sd-segments {
   margin: 12px 0;
 }
@@ -301,18 +293,6 @@ html[data-theme='light'][data-face='6'] #nav .here {
 }
 #app .sd-top > span {
   color: var(--muted);
-}
-#app :is(.land-block, .unit) > .sectionhead h2:before,
-#app .land-block h2:before {
-  content: '[';
-  color: var(--sd-highlight);
-  margin-right: 0.22em;
-}
-#app :is(.land-block, .unit) > .sectionhead h2:after,
-#app .land-block h2:after {
-  content: ']';
-  color: var(--sd-highlight);
-  margin-left: 0.22em;
 }
 #app .sectionhead :is(.textbtn, .add) {
   font-weight: 750;

@@ -1,7 +1,8 @@
+import { schoolArt, schoolPicker, applySchool, schools } from './schools.js';
 import { resolveScheduleMoves } from './schedule-conflicts.js';
 import { exchange, bindLessons, dayEditor } from './day-edit.js';
 import { avatar, identity, editPhoto } from './portrait.js';
-import { paintEnergy } from './energy.js';
+import { paintEnergy, bindLandscape } from './energy.js';
 import { paintTime } from './faces.js';
 import { template, even, setZone, ZONE } from './calendar.js';
 import { subjects } from './model.js';
@@ -12,7 +13,7 @@ import { select, heading } from './ui.js';
 import { variant, variants, themes, preference, sticker } from './land.js';
 import { roster, profile, profileName, switchProfile, setName, createProfile } from './profiles.js';
 import { applyWallpaper } from './wallpaper.js';
-import { atelier, applyLook } from './atelier.js';
+import { atelier, applyLook, look } from './atelier.js';
 import {
   initial,
   days,
@@ -182,7 +183,18 @@ function theme() {
   }))
     r.style.setProperty(k, v);
   r.style.colorScheme = light ? 'light' : 'dark';
-  document.querySelector('meta[name=theme-color]').content = bg;
+  for (const name of [
+    'el-decor',
+    'el-wash',
+    'el-action',
+    'el-action-text',
+    'land-lime',
+    'land-violet',
+    'sd-highlight',
+    'sd-surface',
+  ])
+    r.style.removeProperty('--' + name);
+  document.querySelector('meta[name=theme-color]').content = applySchool(r, r.dataset.school, palette) || bg;
 }
 function modal(title, body, handler) {
   sheet.innerHTML =
@@ -486,6 +498,7 @@ function settings() {
     heading('Настройки', 'School Dashboard') +
     identity(data, profileName()) +
     '<section class="land-block"><h2>Оформление</h2>' +
+    schoolPicker(data.look?.school) +
     themes(variant(data), true) +
     '<div class="land-options">' +
     preference('atelier', 'Фон, таймер и значки', 'clock') +
@@ -549,10 +562,12 @@ function render() {
     '</button>' +
     '</div></header>' +
     screen;
+  if (page !== 'focus' || !data.timer) document.documentElement.removeAttribute('data-controls');
   if (page === 'focus') paintEnergy(data.timer);
   const header = app.querySelector(':scope > .screenhead');
   if (header && !(page === 'exam' && app.querySelector('[data-act=exam-back]'))) {
-    header.insertAdjacentHTML('beforeend', sticker(page));
+    const art = sticker(page);
+    if (art) header.insertAdjacentHTML('beforeend', schoolArt(data.look?.school) || art);
   }
   const active = Object.hasOwn(names, page) ? page : page === 'bells' ? 'week' : 'more';
   if (!data.ready)
@@ -635,7 +650,7 @@ function liveValues(c, s) {
       p = Math.round(100 * clamp((c.sec - first) / (end - first)));
     if ($('#progress')) $('#progress').style.width = p + '%';
     if ($('#percent')) $('#percent').textContent = p + '%';
-    const minutes = Math.ceil((end - c.sec) / 60);
+    const minutes = Math.round((end - c.sec) / 60);
     const left =
       minutes >= 60
         ? Math.floor(minutes / 60) + ' ч' + (minutes % 60 ? ' ' + (minutes % 60) + ' мин' : '')
@@ -1065,11 +1080,17 @@ document.addEventListener('click', async (e) => {
           },
         );
         break;
+      case 'school-style':
+        if (Object.hasOwn(schools, x) && look(data).school !== x)
+          await update((n) => {
+            n.look = { ...look(n), school: x };
+          }, 'Дизайн · ' + schools[x]);
+        break;
       case 'land-theme':
         if ((x === 'dark' || x === 'light') && data.theme !== x)
           await update((n) => {
             n.theme = x;
-          }, 'Тема ЕГЭLAND');
+          }, 'Цветовая тема');
         break;
       case 'atelier':
         atelier({ data: () => data, modal, update });
@@ -1305,6 +1326,7 @@ const context = {
   busy: () => Boolean(pending),
 };
 const features = studio(context);
+bindLandscape(app);
 bindLessons(
   app,
   (i, j) => {

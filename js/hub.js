@@ -66,7 +66,7 @@ export function extraPage(s, page) {
           btn('natural', 'Быстрый ввод') +
           btn('propose', 'План на завтра', '1') +
           btn('propose', 'План на 7 дней', '7') +
-          btn('tab', 'Pomodoro', 'focus') +
+          btn('tab', 'Концентрация', 'focus') +
           '</div>',
       ) +
       section(
@@ -116,12 +116,16 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.7 · ЕГЭLAND</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.8</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          [
+            '3.8',
+            'Секундомер и таймер с паузой, огонь в альбомном режиме, новые оформления и динамика пробников.',
+          ],
           [
             '3.7',
             'Приветствия при входе, выбор конкретного ДЗ, фильтры архива и перенос дел при изменении уроков.',

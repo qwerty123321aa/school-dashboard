@@ -1,9 +1,16 @@
 const prefix = 'school-dash-' + self.registration.scope + '-',
-  cache = prefix + '3.7.0';
+  cache = prefix + '3.8.0';
 const files = [
   './',
   './index.html',
   './style.css',
+  './schools.css',
+  './focus.css',
+  './js/schools.js',
+  './icons/fire.png',
+  './icons/fire.webp',
+  './vendor/comfortaa-latin.woff2',
+  './vendor/comfortaa-cyrillic.woff2',
   './studio.css',
   './js/app.js',
   './js/ui.js',
@@ -89,7 +96,8 @@ async function activate() {
       key === prefix + '3.3.0' ||
       key === prefix + '3.4.0' ||
       key === prefix + '3.5.0' ||
-      key === prefix + '3.6.0'
+      key === prefix + '3.6.0' ||
+      key === prefix + '3.7.0'
     ) {
       const previous = await caches.open(key);
       for (const req of await previous.keys()) {

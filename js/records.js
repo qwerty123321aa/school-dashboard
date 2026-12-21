@@ -203,8 +203,8 @@ export function editor(ctx, type, id = '', preset = {}) {
         'minutes',
         'Фактически занимался, мин',
         'number',
-        r.minutes,
-        'required min="0.016" max="1440" step="any"',
+        Math.round(r.minutes),
+        'required min="' + (old && old.minutes < 0.5 ? 0 : 1) + '" max="1440" step="1"',
       ) +
       '<label class="check"><input type="checkbox" name="ege" ' +
       (r.ege ? 'checked' : '') +
@@ -268,6 +268,7 @@ export function editor(ctx, type, id = '', preset = {}) {
     )
       throw Error('Сначала выберите предмет в настройках экзаменов.');
     if (type === 'event' || type === 'log') item.minutes = Number(f.get('minutes'));
+    if (type === 'log' && old && item.minutes === Math.round(old.minutes)) item.minutes = old.minutes;
     if (type === 'goal' || type === 'task') item.done = f.has('done');
     if (type === 'task') {
       item.tags = f.get('tags').trim();
@@ -352,8 +353,8 @@ export function editor(ctx, type, id = '', preset = {}) {
     };
   }
 }
-export function dailyMinutes(s, date) {
-  const events = s.records.filter((r) => r.date === date);
+export function dailyMinutes(s, date, through = date) {
+  const events = s.records.filter((r) => r.date === date && (r.type !== 'log' || date <= through));
   return {
     actual: events.filter((r) => r.type === 'log').reduce((a, r) => a + r.minutes, 0),
     ege: events.filter((r) => r.type === 'log' && r.ege).reduce((a, r) => a + r.minutes, 0),
