@@ -111,12 +111,13 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.0 · Redesign & Personalization</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.1 · Фоны и карточки</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          ['3.1', 'Шесть фонов, свои фотографии, настройка размытия, затемнения и прозрачности карточек.'],
           [
             '3.0',
             'Персональная настройка, распознавание фото, обмен неделей, экзамены и учебная библиотека.',

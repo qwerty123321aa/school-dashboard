@@ -1,3 +1,4 @@
+import { validWallpaper } from './wallpaper.js';
 import { validDate, validBells, initial, local } from './calendar.js';
 import { validate as validateSchedule } from './storage.js';
 
@@ -61,6 +62,7 @@ export function migrate(value = initial()) {
 }
 export function validate(s) {
   check(s?.version === 2);
+  check(validWallpaper(s.wallpaper));
   validateSchedule({
     ...s,
     version: 1,

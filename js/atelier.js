@@ -51,7 +51,8 @@ export function atelier(c) {
     }
     c.modal(
       'Студия оформления',
-      '<div id="look-preview"><small>Предпросмотр расписания</small><h2>' +
+      btn('wallpaper', 'Фон и карточки', '', 'wall-open') +
+        '<div id="look-preview"><small>Предпросмотр расписания</small><h2>' +
         esc(lesson?.name || 'Свободный день') +
         '</h2>' +
         (lesson ? subjectBadge(lesson.name, c.data()) + ' ' + lesson.start + '–' + lesson.end : '') +

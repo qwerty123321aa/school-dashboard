@@ -1,5 +1,5 @@
 const prefix = 'school-dash-' + self.registration.scope + '-',
-  cache = prefix + '3.0.0';
+  cache = prefix + '3.1.0';
 const files = [
   './',
   './index.html',
@@ -52,6 +52,9 @@ files.push(
 );
 files.push(
   './v3.css',
+  './wallpaper.css',
+  './js/wallpaper.js',
+  ...[1, 2, 3, 4, 5, 6].map((id) => './wallpapers/' + id + '.webp'),
   './vendor/cyrillic.woff2',
   './vendor/latin.woff2',
   './vendor/qrcode.js',
@@ -59,17 +62,30 @@ files.push(
     (k) => './js/' + k + '.js',
   ),
 );
-self.addEventListener('install', (event) => event.waitUntil(caches.open(cache).then((c) => c.addAll(files))));
-self.addEventListener('activate', (event) =>
+self.addEventListener('install', (event) =>
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k.startsWith(prefix) && k !== cache).map((k) => caches.delete(k))),
-      )
-      .then(() => self.clients.claim()),
+    caches.open(cache).then((c) => c.addAll(files.map((path) => new Request(path, { cache: 'reload' })))),
   ),
 );
+async function activate() {
+  const active = await caches.open(cache);
+  for (const key of await caches.keys()) {
+    if (!key.startsWith(prefix) || key === cache) continue;
+    // The optional OCR distribution did not change in 3.1. Retain its offline downloads.
+    if (key === prefix + '3.0.0') {
+      const previous = await caches.open(key);
+      for (const req of await previous.keys()) {
+        if (req.url.startsWith(self.registration.scope + 'vendor/ocr/')) {
+          const response = await previous.match(req);
+          if (response) await active.put(req, response).catch(() => {});
+        }
+      }
+    }
+    await caches.delete(key);
+  }
+  await self.clients.claim();
+}
+self.addEventListener('activate', (event) => event.waitUntil(activate()));
 self.addEventListener('fetch', (e) => {
   const r = e.request;
   if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;

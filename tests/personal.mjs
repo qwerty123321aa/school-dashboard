@@ -87,3 +87,32 @@ test('proposal leaves breaks and reports overflow without altering records', () 
   assert.equal(result.rest.length, 1);
   assert.equal(s.records.length, 1);
 });
+
+test('3.1 keeps wallpapers in private backups and out of shared schedules', () => {
+  const s = migrate(initial());
+  const w = {
+    id: 'custom',
+    photo: 'data:image/webp;base64,UklGRg==',
+    brightness: 115,
+    blur: 6,
+    dim: 35,
+    transparency: 42,
+    tone: 'auto',
+  };
+  s.wallpaper = w;
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))).wallpaper, w);
+  assert(!('wallpaper' in clean(s)));
+  for (const bad of [
+    { photo: undefined },
+    { photo: 'https://example.org/bg.jpg' },
+    { photo: 'data:image/svg+xml;base64,QQ==' },
+    { id: '../test' },
+    { transparency: 101 },
+    { dim: -1 },
+    { blur: 1.2 },
+    { tone: 'url' },
+    { brightness: 256 },
+  ]) {
+    assert.throws(() => validate({ ...s, wallpaper: { ...w, ...bad } }));
+  }
+});

@@ -5,6 +5,7 @@ import { onboarding } from './setup.js';
 import { extraAction } from './hub.js';
 import { select } from './ui.js';
 import { roster, profile, profileName, switchProfile, setName, createProfile } from './profiles.js';
+import { applyWallpaper, wallpaperPanel } from './wallpaper.js';
 import { atelier, applyLook } from './atelier.js';
 import {
   initial,
@@ -124,14 +125,15 @@ function theme() {
   }
   subjects.splice(0, subjects.length, ...data.exam.map((x) => x.name));
   applyLook(data);
+  const palette = applyWallpaper(data.wallpaper, data.theme);
   const light =
-    data.theme === 'material' ||
-    data.theme === 'light' ||
-    (data.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
-  document.documentElement.dataset.theme = data.theme;
-  const midnight = data.theme === 'midnight',
-    glass = data.theme === 'glass';
-  const custom = data.theme === 'custom',
+    palette === 'material' ||
+    palette === 'light' ||
+    (palette === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = palette;
+  const midnight = palette === 'midnight',
+    glass = palette === 'glass';
+  const custom = palette === 'custom',
     bg = custom ? data.background : light ? '#eff2f5' : midnight ? '#0b1021' : glass ? '#151323' : '#000000',
     ink = custom ? data.ink : light ? '#14181c' : '#f4f6fa',
     card = custom ? data.surface : light ? '#ffffff' : midnight ? '#171d32' : glass ? '#272436' : '#141715';
@@ -1025,6 +1027,9 @@ document.addEventListener('click', async (e) => {
             render();
           },
         );
+        break;
+      case 'wallpaper':
+        wallpaperPanel({ data: () => data, modal, update });
         break;
       case 'atelier':
         atelier({ data: () => data, modal, update });
