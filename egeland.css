@@ -1,0 +1,192 @@
+/* Local styling for face 6. The editor can preview a different face than the page. */
+[data-face='6'] {
+  --land-lime: #dfff49;
+  --land-violet: #cfadff;
+  --sd-highlight: var(--land-lime);
+  --sd-surface: #212337;
+  --sd-radius: 22px;
+}
+[data-bright] [data-face='6'],
+[data-bright][data-face='6'] {
+  --sd-highlight: #591db6;
+  --sd-surface: #faf8ff;
+}
+.sd-land {
+  --sd-highlight: var(--land-lime);
+  --sd-rule: #ffffff42;
+  text-align: center;
+  background: none;
+  color: #fff;
+  padding: 21px 16px 15px;
+  container-type: inline-size;
+}
+.sd-land::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 32% 71% at 50% -18%, #ffe5ff 1%, #c180ff99 46%, transparent 98%),
+    radial-gradient(ellipse 110% 100% at 50% -15%, #ae62ff 0%, #5920b5 45%, #260755 76%, #180731 100%);
+  opacity: var(--wall-opacity, 100%);
+}
+.sd-land.sd-idle {
+  padding-block: 36px;
+}
+.land-tag,
+.land-time {
+  display: table;
+  margin-inline: auto;
+  max-width: 90%;
+  padding: 4px 11px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+.land-tag {
+  position: relative;
+  transform: rotate(-4deg);
+  background: var(--land-lime);
+  color: #121212;
+  font: 700 1rem/1.26 var(--sd-type);
+  text-transform: uppercase;
+}
+.land-tag::before,
+.land-tag::after {
+  content: '';
+  position: absolute;
+  top: 10%;
+  left: -24px;
+  width: 17px;
+  height: 17px;
+  background: var(--land-lime);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.land-tag::after {
+  left: auto;
+  right: -20px;
+  top: 55%;
+  width: 12px;
+  height: 12px;
+}
+.sd-land .sd-title {
+  font: 700 min(16cqw, 4rem) / 1.07 var(--sd-type);
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+  margin: 3px auto 10px;
+}
+.sd-land .sd-title.multiline {
+  font-size: min(10cqw, 2.8rem);
+}
+.land-time {
+  color: white;
+  background: #6519cf;
+  font-size: 0.94rem;
+  padding: 3px 12px;
+}
+.sd-land .sd-watch {
+  margin-top: 15px;
+}
+.sd-land .t5 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px;
+  background: #110d1f;
+  border-radius: 16px;
+  color: white;
+}
+.sd-land .t5 .sd-value {
+  width: auto;
+}
+.sd-land .t5 .sd-value strong {
+  font: 700 min(16cqw, 3.9rem) / 1.1 var(--sd-type);
+  letter-spacing: -0.035em;
+  color: var(--land-lime);
+  padding-bottom: 0.07em;
+}
+.sd-land .t5.long-time .sd-value strong {
+  font-size: min(11cqw, 2.7rem);
+}
+.sd-land .t5 small {
+  margin: 0;
+  max-width: 40%;
+  font-size: 0.9rem;
+  text-align: left;
+}
+.sd-land .t4 .sd-value {
+  color: #ffac97;
+}
+.land-gap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 650;
+  margin-top: 12px;
+}
+.land-gap svg {
+  width: 17px;
+  height: 17px;
+  color: var(--land-violet);
+}
+html[data-bright][data-faint] .sd-land {
+  color: #1e1138;
+  --sd-highlight: #4a147f;
+  --sd-rule: #2a0a4940;
+}
+html[data-bright][data-faint] .sd-land .t4 .sd-value {
+  color: #881822;
+}
+html[data-bright][data-faint] .land-gap svg {
+  color: inherit;
+}
+html[data-face='6'] #app :is(.unit h2, .screenhead h1, .sd-heading strong, .sd-day strong) {
+  font: 700 1.28rem/1.14 var(--sd-type);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+html[data-face='6'] #app .screenhead h1 {
+  font-size: 2rem;
+}
+html[data-face='6'] #app .sd-heading strong::before {
+  content: '[ ';
+  color: var(--sd-highlight);
+}
+html[data-face='6'] #app .sd-heading strong::after {
+  content: ' ]';
+  color: var(--sd-highlight);
+}
+html[data-face='6'] #app .sd-segments {
+  margin: 12px 0;
+}
+html[data-face='6'] #app .sd-segments i {
+  border-radius: 2px;
+  transform: skew(-16deg);
+  height: 9px;
+}
+html[data-face='6'] #app .sd-day {
+  padding: 16px;
+}
+html[data-face='6'] #app .sd-row {
+  min-height: 60px;
+}
+html[data-face='6'] #app .sd-row time {
+  font: 700 1.08rem var(--sd-type);
+  color: var(--sd-highlight);
+}
+html[data-face='6'] #app :is(.panel, .list, .card, .chart, .hub, .course, .entries, .numbers, .faq, .answer) {
+  background: color-mix(in srgb, var(--sd-surface) var(--wall-opacity, 100%), transparent);
+}
+html[data-face='6'] #app :is(.hub, .entries) :is(.entry, .destination) {
+  background: transparent;
+}
+html[data-face='6'] #nav .here {
+  color: #16151b;
+  background: var(--land-lime);
+  border-radius: 22px;
+}
+html[data-translucent]:not([data-faint]) .sd-land :is(.sd-title, .land-gap, .sd-watch:not(.t5) small) {
+  text-shadow: 0 1px 5px #1e033eaf;
+}

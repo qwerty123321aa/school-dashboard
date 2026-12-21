@@ -33,7 +33,7 @@ test('Each face allows its own clock or an independent override, without affecti
       const look = { ...defaultLook, cards, clock };
       const n = migrate(JSON.parse(JSON.stringify({ ...s, look, looks: [{ ...look, name: 'Мой' }] })));
       assert.equal(faceOf(n.look), i);
-      assert.equal(clockOf(n.look), j === 7 ? [0, 0, 3, 4, 5, 6][i] : j);
+      assert.equal(clockOf(n.look), j === 7 ? [0, 0, 3, 4, 5, 6, 5][i] : j);
       assert.equal(n.looks[0].clock, clock);
       for (const k of ['wallpaper', 'layout', 'week', 'subjectIcons', 'hidden'])
         assert.deepEqual(n[k], copy[k]);
@@ -59,4 +59,18 @@ test('New faces handle cancellations, holidays, untrusted text and the last bell
     const holiday = state({ ...s, holidays: [{ from: c.date, to: c.date, name: 'Каникулы' }] }, c);
     assert.ok(lessonFace(s, holiday).includes('Каникулы'));
   }
+});
+
+test('ЕГЭLAND preview is isolated and uses a large timer unless explicitly overridden', () => {
+  const s = migrate(initial());
+  s.look = { ...defaultLook, cards: 'ЕГЭLAND' };
+  const now = state(s, { date: '2026-12-16', sec: 9 * 3600 + 12 * 60, time: '09:12' });
+  const preview = lessonFace(s, now, true);
+  assert.match(preview, /sd-land/);
+  assert.match(preview, /sd-watch t5/);
+  assert.ok(!preview.includes('id="count"'));
+  s.look.clock = 'Кольцо';
+  assert.match(lessonFace(s, now), /sd-watch t0/);
+  const gap = state(s, { date: '2026-12-16', sec: 9 * 3600 + 30 * 60, time: '09:30' });
+  assert.match(lessonFace(s, gap), /До конца перемены/);
 });

@@ -2,7 +2,7 @@ import { esc, btn, icon } from './ui.js';
 import { minute, label } from './calendar.js';
 import { subjectBadge } from './subject-icons.js';
 
-export const faces = ['Классика', 'Стекло', 'Табло', 'Ежедневник', 'Мозаика', 'Шкала'];
+export const faces = ['Классика', 'Стекло', 'Табло', 'Ежедневник', 'Мозаика', 'Шкала', 'ЕГЭLAND'];
 export const clocks = [
   'Кольцо',
   'Полоса',
@@ -13,7 +13,7 @@ export const clocks = [
   'Шкала',
   'По дизайну',
 ];
-const recommended = [0, 0, 3, 4, 5, 6];
+const recommended = [0, 0, 3, 4, 5, 6, 5];
 export const faceOf = (look) => Math.max(0, faces.indexOf(look?.cards));
 export function clockOf(look) {
   const choice = clocks.indexOf(look?.clock);
@@ -157,7 +157,7 @@ export function lessonFace(data, s, sample = false) {
         : s.kind === 'holiday'
           ? 'До ' + label(s.holiday.to, { day: 'numeric', month: 'long' }) + ' включительно'
           : 'Сегодня занятий нет';
-    const extra = ['', 'sd-glass', 'sd-board', 'sd-paper', 'sd-subject', 'sd-idle-track'][f];
+    const extra = ['', 'sd-glass', 'sd-board', 'sd-paper', 'sd-subject', 'sd-idle-track', 'sd-land'][f];
     return panel(
       (f === 1 ? wave : f === 4 ? flower : '') + details + '<div>' + esc(note) + '</div>',
       'sd-idle ' + extra,
@@ -222,6 +222,20 @@ export function lessonFace(data, s, sample = false) {
         watch +
         (clock === 6 ? '' : pair(period, '', 'sd-period')) +
         '</div>'
+      );
+    case 6:
+      return panel(
+        '<div class="land-stage">' +
+          '<div class="land-tag">' +
+          (v ? meta : 'Сегодня') +
+          '</div>' +
+          details +
+          '<div class="land-time">' +
+          period +
+          '</div></div>' +
+          watch +
+          (pause ? '<div class="land-gap">' + icon('bell') + pause + '</div>' : ''),
+        'sd-land',
       );
     default:
       return panel('<div class="sd-split">' + head + watch + '</div>' + bottom, 'sd-classic');
