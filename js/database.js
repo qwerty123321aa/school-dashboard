@@ -1,3 +1,4 @@
+import { packSnapshot, unpackSnapshot } from './snapshot-media.js';
 import { blank } from './schema.js';
 import { profile } from './profiles.js';
 import { migrate, validate, fromLegacy } from './model.js';
@@ -19,11 +20,11 @@ const finish = (tx) =>
     tx.onerror = () => {};
   });
 function transaction(mode, fn) {
-  const tx = db.transaction(['meta', 'copies'], mode),
+  const tx = db.transaction(['meta', 'copies', 'media'], mode),
     done = finish(tx);
   return (async () => {
     try {
-      const result = await fn(tx.objectStore('meta'), tx.objectStore('copies'));
+      const result = await fn(tx.objectStore('meta'), tx.objectStore('copies'), tx.objectStore('media'));
       await done;
       return result;
     } catch (e) {
@@ -36,10 +37,15 @@ function transaction(mode, fn) {
   })();
 }
 export async function open() {
-  const r = indexedDB.open(dbName, 1);
+  const r = indexedDB.open(dbName, 2);
   r.onupgradeneeded = () => {
-    r.result.createObjectStore('meta');
-    r.result.createObjectStore('copies', { autoIncrement: true });
+    const database = r.result;
+    if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta');
+    const copies = database.objectStoreNames.contains('copies')
+      ? r.transaction.objectStore('copies')
+      : database.createObjectStore('copies', { autoIncrement: true });
+    copies.createIndex('byAsset', 'assetIds', { multiEntry: true });
+    database.createObjectStore('media');
   };
   db = await request(r);
   db.onversionchange = () => db.close();
@@ -86,16 +92,34 @@ export async function refresh() {
 }
 export async function persist(data, title) {
   validate(data);
-  const rev = await transaction('readwrite', async (meta, copies) => {
+  const expected = revision;
+  const previous = await transaction('readonly', (meta) => request(meta.get('live')));
+  const stale = () => Error('Данные изменились в другом окне. Откройте экран заново и повторите правку.');
+  if (previous.rev !== expected) throw stale();
+  const packed = await packSnapshot(previous.data);
+  const rev = await transaction('readwrite', async (meta, copies, media) => {
     const cur = await request(meta.get('live'));
-    if (cur.rev !== revision)
-      throw Error('Данные изменены в другом окне. Откройте экран заново и повторите правку.');
-    copies.add({ at: Date.now(), title: title.slice(0, 500), data: cur.data });
-    const keys = await request(copies.getAllKeys());
-    for (const key of keys.slice(0, -12)) {
-      const c = await request(copies.get(key));
-      if (!c.pinned) copies.delete(key);
+    if (cur.rev !== expected) throw stale();
+    for (const [id, value] of packed.assets) {
+      if ((await request(media.getKey(id))) === undefined) media.add(value, id);
     }
+    copies.add({
+      at: Date.now(),
+      title: title.slice(0, 500),
+      data: packed.data,
+      links: packed.links,
+      assetIds: [...packed.assets.keys()],
+    });
+    const keys = await request(copies.getAllKeys()),
+      discarded = new Set();
+    for (const key of keys.slice(0, -12)) {
+      const row = await request(copies.get(key));
+      if (!row.pinned) {
+        copies.delete(key);
+        for (const id of row.assetIds || []) discarded.add(id);
+      }
+    }
+    for (const id of discarded) if (!(await request(copies.index('byAsset').count(id)))) media.delete(id);
     meta.put({ rev: cur.rev + 1, data }, 'live');
     return cur.rev + 1;
   });
@@ -113,10 +137,15 @@ export const backups = () =>
     );
   });
 export const restore = (key) =>
-  transaction('readonly', async (_, copies) => {
+  transaction('readonly', async (_, copies, media) => {
     const row = await request(copies.get(key));
     if (!row) throw Error('Копия недоступна.');
-    return migrate(row.data);
+    const values = new Map();
+    for (const id of row.assetIds || []) {
+      const value = await request(media.get(id));
+      if (value !== undefined) values.set(id, value);
+    }
+    return migrate(unpackSnapshot(row, values));
   });
 
 // Recovery is an explicit action on the error screen. Keep any unreadable

@@ -1,5 +1,5 @@
 const prefix = 'school-dash-' + self.registration.scope + '-',
-  cache = prefix + '3.6.0';
+  cache = prefix + '3.7.0';
 const files = [
   './',
   './index.html',
@@ -57,6 +57,7 @@ files.push(
   './egeland.css',
   './personal.css',
   './js/completion.js',
+  ...['greetings', 'task-gestures', 'snapshot-media', 'schedule-conflicts'].map((n) => './js/' + n + '.js'),
   ...['day-edit', 'energy', 'exam-board', 'journal', 'portrait'].map((k) => './js/' + k + '.js'),
   './js/land.js',
   './js/faces.js',
@@ -80,14 +81,15 @@ async function activate() {
   const active = await caches.open(cache);
   for (const key of await caches.keys()) {
     if (!key.startsWith(prefix) || key === cache) continue;
-    // The optional OCR distribution did not change in 3.6. Retain its offline downloads.
+    // The optional OCR distribution has the same assets in 3.0–3.7. Retain its offline downloads.
     if (
       key === prefix + '3.0.0' ||
       key === prefix + '3.1.0' ||
       key === prefix + '3.2.0' ||
       key === prefix + '3.3.0' ||
       key === prefix + '3.4.0' ||
-      key === prefix + '3.5.0'
+      key === prefix + '3.5.0' ||
+      key === prefix + '3.6.0'
     ) {
       const previous = await caches.open(key);
       for (const req of await previous.keys()) {

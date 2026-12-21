@@ -119,6 +119,7 @@ export function quickChecks(list, index) {
             index + '|' + i,
             'check-tile',
           ) +
+          (due ? btn('exam-choose', 'Выбрать задание', index + '|' + i, 'textbtn') : '') +
           cancelButton(completed(items)[0]) +
           '</div>'
         );
@@ -127,14 +128,19 @@ export function quickChecks(list, index) {
     '</div>'
   );
 }
-export function completeExam(n, index, k, date = local().date) {
+export function completeExam(n, index, k, date = local().date, choice) {
   const subject = n.exam[index]?.name,
     kind = kinds[k];
   if (!kind || !subject) throw Error('Выберите предмет и вид задания.');
   const items = n.records.filter(
     (r) => r.type === 'task' && r.ege && r.subject === subject && r.kind === kind,
   );
-  const entry = items.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const pending = items.filter((r) => !r.done);
+  const entry =
+    choice === undefined
+      ? pending.sort((a, b) => a.date.localeCompare(b.date))[0]
+      : pending.find((r) => r.id === choice);
+  if (choice && !entry) throw Error('Задание уже изменилось. Выберите его заново.');
   if (entry) {
     finishTask(n, entry, date);
     return entry.title;

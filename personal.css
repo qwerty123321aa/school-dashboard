@@ -791,3 +791,10 @@ html[data-face='6'][data-page='focus'] #app > .panel:has(.energy) {
 #app .checks:has(.unfinish) .check-pair:not(:has(.unfinish)) .check-tile {
   margin-bottom: 48px;
 }
+
+.land-task { touch-action: pan-y pinch-zoom; }
+.conflict-sheet { max-width:min(32rem,94vw); max-height:80dvh; overflow:auto; border-radius:20px; }
+.conflict-sheet footer { display:grid; gap:.5rem; }
+.exam-log .history-results { padding-block:.5rem; }
+.week-meter { font-size:.86rem; padding:.45rem 0; }
+#app #home-greeting { overflow-wrap:anywhere; min-width:0; }

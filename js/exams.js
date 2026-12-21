@@ -140,19 +140,24 @@ export function configure(c, i) {
       }, 'Экзамен · ' + v.name),
   );
 }
+export function weekMinutes(s, name, date = local().date) {
+  const start = add(date, -((weekday(date) + 6) % 7));
+  return s.records.reduce(
+    (sum, r) =>
+      sum +
+      (r.type === 'log' && r.ege && r.subject === name && r.date >= start && r.date <= date ? r.minutes : 0),
+    0,
+  );
+}
 export function details(s, i) {
   const v = s.exam[i],
     name = v.name,
-    related = (a) => a.filter((r) => r.subject === name),
-    start = add(local().date, -((weekday(local().date) + 6) % 7));
-  const logs = related(s.records).filter(
-    (r) => r.type === 'log' && r.ege && r.date >= start && r.date <= local().date,
-  );
+    related = (a) => a.filter((r) => r.subject === name);
   return (
     section(
       'Подготовка за неделю',
       empty(
-        fmtMin(logs.reduce((a, x) => a + x.minutes, 0)) +
+        fmtMin(weekMinutes(s, name)) +
           ' из ' +
           fmtMin(v.minutes) +
           ' · ' +

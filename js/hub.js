@@ -116,12 +116,16 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.6 · ЕГЭLAND</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.7 · ЕГЭLAND</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          [
+            '3.7',
+            'Приветствия при входе, выбор конкретного ДЗ, фильтры архива и перенос дел при изменении уроков.',
+          ],
           ['3.6', 'Постоянная отмена у счётчиков и в архиве. Снятие отметки возвращает прогресс задания.'],
           [
             '3.5',

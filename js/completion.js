@@ -82,6 +82,7 @@ export async function cancelCompletion(c, id) {
   const apply = async (choice) => {
     const log = document.querySelector('.exam-log');
     const expanded = log?.open;
+    const scroll = window.scrollY;
     let message;
     await c.undoable(
       (n) => {
@@ -92,7 +93,11 @@ export async function cancelCompletion(c, id) {
       'Вернуть',
     );
     const current = document.querySelector('.exam-log');
-    if (expanded && current) current.open = true;
+    if (expanded && current) {
+      current.open = true;
+      current.dispatchEvent(new Event('toggle'));
+    }
+    if (expanded || c.page?.() === 'tasks') window.scrollTo({ top: scroll, behavior: 'instant' });
   };
   if (cancellation(s, task) === 'ask') {
     c.modal(

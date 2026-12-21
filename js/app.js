@@ -1,3 +1,4 @@
+import { resolveScheduleMoves } from './schedule-conflicts.js';
 import { exchange, bindLessons, dayEditor } from './day-edit.js';
 import { avatar, identity, editPhoto } from './portrait.js';
 import { paintEnergy } from './energy.js';
@@ -109,15 +110,21 @@ function scheduleHistory(old, n) {
     for (const d of new Set([...Object.keys(old[k] ?? {}), ...Object.keys(n[k] ?? {})]))
       note(d + ' · ' + name, old[k]?.[d], n[k]?.[d]);
   }
+  note('Чередование недель', old.alternate, n.alternate);
   note('Выходные', old.off, n.off);
   note('Каникулы', old.holidays, n.holidays);
   return changes.join(' / ');
 }
-function update(fn, title) {
+async function update(fn, title) {
+  const baseline = data;
   const n = structuredClone(data);
   fn(n);
   const change = scheduleHistory(data, n);
-  if (change) n.history.push({ at: Date.now(), title: change.slice(0, 500) });
+  if (change) {
+    await resolveScheduleMoves(baseline, n);
+    if (baseline !== data) throw Error('Расписание успело измениться. Повторите правку.');
+    n.history.push({ at: Date.now(), title: change.slice(0, 500) });
+  }
   return replace(n, title || change || 'Настройки');
 }
 function replace(n, title = 'Восстановление данных') {

@@ -143,6 +143,12 @@ export function editor(ctx, type, id = '', preset = {}) {
     r.date,
     'required min="1900-01-01" max="2299-12-31"',
   );
+  if (type === 'task' && r.done)
+    fields +=
+      '<p class="hint">Выполнено ' +
+      dateText(r.finished) +
+      (r.finished > r.date ? ' · с опозданием' : ' · в срок') +
+      '</p>';
   if (type !== 'goal')
     fields +=
       (r.ege && type === 'task') || type === 'mock'

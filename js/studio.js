@@ -1,4 +1,6 @@
-import { cancelButton, cancelCompletion, completed } from './completion.js';
+import { visitGreetings } from './greetings.js';
+import { bindTaskGestures } from './task-gestures.js';
+import { finishTask, cancelButton, cancelCompletion, completed } from './completion.js';
 import { energy, paintEnergy } from './energy.js';
 import { subjectHeader, examArt, quickChecks, completeExam, coursePalette, kinds } from './exam-board.js';
 import { journal, quickEvent, journalNote } from './journal.js';
@@ -6,11 +8,11 @@ import { designDashboard } from './faces.js';
 import { asLand } from './land.js';
 import { tomorrow } from './calendar.js';
 import { epoch } from './calendar.js';
-import { details, configure as examSettings } from './exams.js';
+import { weekMinutes, details, configure as examSettings } from './exams.js';
 import { widgets, board, report } from './insights.js';
 import { extraPage } from './hub.js';
 import { libRow } from './library.js';
-import { profileName } from './profiles.js';
+import { profile, profileName } from './profiles.js';
 import { organizer } from './organizer.js';
 import { practice } from './practice.js';
 import { local, weekday, add, daily, label, minute, days } from './calendar.js';
@@ -116,6 +118,62 @@ export function studio(ctx) {
     lab = practice(ctx);
   document.addEventListener('pointerdown', org.drag);
 
+  const greetings = visitGreetings(profile);
+  let away = document.hidden;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && away) {
+      greetings.advance();
+      const line = document.querySelector('#home-greeting');
+      if (line) line.textContent = greetings.text(profileName());
+    }
+    away = document.hidden;
+  });
+  bindTaskGestures(document.getElementById('app'), (act, id) => action(act, id).catch(ctx.error));
+  let archiveLimit = 30,
+    archiveWhen = 'Все',
+    logLimit = 30,
+    logQuery = '';
+  const nextPage = (act, count, limit) =>
+    count > limit ? btn(act, 'Показать ещё · ' + Math.min(30, count - limit), '', 'textbtn') : '';
+  function fillHistory(log) {
+    const list = completed(schoolTasks(records(), data().exam[examIndex]?.name)).filter((r) =>
+      [r.title, r.body, r.kind, r.date, r.finished].some((x) =>
+        x?.toLocaleLowerCase('ru').includes(logQuery.trim().toLocaleLowerCase('ru')),
+      ),
+    );
+    log.querySelector('.history-results').innerHTML =
+      rows(list.slice(0, logLimit), 'Совпадений нет.') + nextPage('log-more', list.length, logLimit);
+  }
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      if (e.target.matches?.('.exam-log') && e.target.open && e.target.isConnected) fillHistory(e.target);
+    },
+    true,
+  );
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'history-query') {
+      logQuery = e.target.value;
+      logLimit = 30;
+      fillHistory(e.target.closest('.exam-log'));
+    }
+  });
+  function weeklyLine(cfg) {
+    const minutes = weekMinutes(data(), cfg.name);
+    return (
+      '<div class="week-meter">' +
+      (cfg.minutes
+        ? 'Неделя · ' +
+          Math.round((minutes * 100) / cfg.minutes) +
+          '% · ' +
+          Math.round(minutes) +
+          ' / ' +
+          cfg.Math.round(minutes) +
+          ' мин'
+        : 'За неделю · ' + minutes + ' мин') +
+      '</div>'
+    );
+  }
   let calendarView = 'week',
     taskView = 'Список',
     taskFilter = 'Открытые',
@@ -248,16 +306,14 @@ export function studio(ctx) {
       state.next ? null : tomorrow(s, c.date),
       order,
     );
-    const hour = Number(c.time.slice(0, 2)),
-      greet =
-        hour < 6 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+    const hour = Number(c.time.slice(0, 2));
     return (
       '<div class="sd-top"><div class="sd-date">' +
       esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
       '</div>' +
       btn('layout', icon('settings'), '', 'iconbtn layout-btn') +
-      '<span>' +
-      esc(greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName())) +
+      '<span id="home-greeting">' +
+      esc(greetings.text(profileName())) +
       '</span>' +
       btn('tab', 'План недели ' + icon('arrow'), 'board', 'sd-all') +
       '</div>' +
@@ -304,7 +360,11 @@ export function studio(ctx) {
       ];
     const filtered =
       taskFilter === 'Архив'
-        ? completed(all.filter(searchMatches))
+        ? completed(all.filter(searchMatches)).filter(
+            (r) =>
+              archiveWhen === 'Все' ||
+              (archiveWhen === 'С опозданием' ? r.finished > r.date : r.finished <= r.date),
+          )
         : sort(
             all
               .filter(searchMatches)
@@ -346,6 +406,20 @@ export function studio(ctx) {
         .map((x) => btn('task-filter', x, x, taskFilter === x ? 'selected' : ''))
         .join('') +
       '</div>' +
+      (taskFilter === 'Архив'
+        ? '<div class="filters" aria-label="Срок выполнения">' +
+          ['Все', 'В срок', 'С опозданием']
+            .map((k) => btn('archive-when', k, k, k === archiveWhen ? 'selected' : ''))
+            .join('') +
+          '</div>'
+        : '') +
+      (filtered.length && taskView === 'Список'
+        ? '<p class="hint">' +
+          (taskFilter === 'Архив'
+            ? 'Смахните вправо, чтобы отменить выполнение.'
+            : 'Смахните вправо, чтобы выполнить, влево — чтобы перенести срок.') +
+          '</p>'
+        : '') +
       (recent
         ? '<div class="recent-check"><span><small>Выполнено сегодня</small><strong>' +
           esc(recent.title) +
@@ -354,7 +428,8 @@ export function studio(ctx) {
           '</div>'
         : '') +
       (taskView === 'Календарь'
-        ? monthGrid(d, (k) => filtered.filter((r) => r.date === k).length, 'pick-date') +
+        ? '<p class="hint">Календарь по сроку сдачи задания</p>' +
+          monthGrid(d, (k) => filtered.filter((r) => r.date === k).length, 'pick-date') +
           section(
             dateText(d),
             rows(
@@ -363,7 +438,7 @@ export function studio(ctx) {
             ),
           )
         : rows(
-            filtered,
+            taskFilter === 'Архив' ? filtered.slice(0, archiveLimit) : filtered,
             query
               ? 'Попробуйте другой запрос.'
               : {
@@ -373,7 +448,7 @@ export function studio(ctx) {
                   Сегодня: 'На сегодня заданий нет.',
                   Завтра: 'На завтра заданий нет.',
                 }[taskFilter],
-          ))
+          ) + (taskFilter === 'Архив' ? nextPage('archive-more', filtered.length, archiveLimit) : ''))
     );
   }
   function exam() {
@@ -422,6 +497,8 @@ export function studio(ctx) {
                 i + '|0',
                 'mini-check',
               ) +
+              (next ? btn('exam-choose', 'Выбрать ДЗ', i + '|0', 'textbtn') : '') +
+              weeklyLine(v) +
               cancelButton(completed(hw)[0]) +
               '</article>'
             );
@@ -455,6 +532,7 @@ export function studio(ctx) {
       btn('exam-back', '‹ Все предметы', '', 'textbtn') +
       subjectHeader(cfg) +
       quickChecks(list, i) +
+      weeklyLine(cfg) +
       '<div class="numbers">' +
       stat('Выполнено', p.done + '/' + p.total) +
       stat('По плану', p.pct === null ? '—' : p.pct + '%') +
@@ -477,7 +555,9 @@ export function studio(ctx) {
             ? '<details class="exam-log"><summary>Выполнено · ' +
               p.done +
               '</summary>' +
-              rows(completed(list), '') +
+              '<input id="history-query" class="searchbox" type="search" aria-label="Поиск по истории" placeholder="Поиск по истории" value="' +
+              esc(logQuery) +
+              '"><div class="history-results"></div>' +
               '</details>'
             : ''),
         addBtn('task'),
@@ -953,7 +1033,55 @@ export function studio(ctx) {
         taskView = x;
         ctx.render();
         break;
+      case 'archive-when':
+        archiveWhen = x;
+        archiveLimit = 30;
+        ctx.render();
+        break;
+      case 'archive-more':
+        archiveLimit += 30;
+        ctx.render();
+        break;
+      case 'log-more':
+        logLimit += 30;
+        fillHistory(button.closest('.exam-log'));
+        break;
+      case 'task-reschedule': {
+        const task = records().find((r) => r.id === x && !r.done);
+        if (!task) break;
+        ctx.modal(
+          'Перенести срок',
+          '<p>' +
+            esc(task.title) +
+            '</p>' +
+            field('date', 'Новый срок', 'date', task.date, 'required') +
+            save,
+          (f) =>
+            ctx.undoable(
+              (n) => {
+                const r = n.records.find((v) => v.id === x && !v.done);
+                if (!r) throw Error('Задание изменилось.');
+                r.date = f.get('date');
+              },
+              'Перенос срока',
+              () => 'Срок перенесён',
+            ),
+        );
+        break;
+      }
+      case 'task-finish':
+        await ctx.undoable(
+          (n) => {
+            const r = n.records.find((v) => v.id === x && !v.done);
+            if (!r) throw Error('Задание изменилось.');
+            finishTask(n, r);
+          },
+          'Выполнение задания',
+          () => 'Задание выполнено',
+        );
+        break;
       case 'task-filter':
+        archiveLimit = 30;
         taskFilter = x;
         ctx.render();
         break;
@@ -969,17 +1097,45 @@ export function studio(ctx) {
       case 'cancel-completion':
         await cancelCompletion(ctx, x);
         break;
+      case 'exam-choose':
       case 'exam-plus': {
         if (ctx.busy()) return true;
         const [index, kind] = x.split('|').map(Number);
         let title;
-        await ctx.undoable(
-          (n) => {
-            title = completeExam(n, index, kind);
-          },
-          'Отметка · ' + subjects[index],
-          () => '✓ ' + title.slice(0, 42) + ' · +1',
-        );
+        const apply = (choice) =>
+          ctx.undoable(
+            (n) => {
+              title = completeExam(n, index, kind, today(), choice);
+            },
+            'Отметка · ' + subjects[index],
+            () => '✓ ' + title.slice(0, 42) + ' · +1',
+          );
+        if (act === 'exam-choose') {
+          const pending = sort(
+            schoolTasks(records(), subjects[index]).filter((r) => r.kind === kinds[kind] && !r.done),
+          );
+          ctx.modal(
+            'Что отметить?',
+            '<label>' +
+              esc(subjects[index]) +
+              '<select name="item">' +
+              pending
+                .map(
+                  (r) =>
+                    '<option value="' +
+                    esc(r.id) +
+                    '">' +
+                    esc(r.title) +
+                    ' · ' +
+                    dateText(r.date) +
+                    '</option>',
+                )
+                .join('') +
+              '<option value="">Отдельная отметка +1</option></select></label>' +
+              save,
+            (f) => apply(f.get('item') || null),
+          );
+        } else await apply();
         break;
       }
       case 'journal-add':
@@ -1002,6 +1158,8 @@ export function studio(ctx) {
         ctx.setDate(x);
         break;
       case 'exam-sub':
+        logLimit = 30;
+        logQuery = '';
         examIndex = Number(x);
         ctx.tab('exam');
         break;
@@ -1117,6 +1275,7 @@ export function studio(ctx) {
     }
     if (el.id === 'query') {
       const pos = el.selectionStart;
+      archiveLimit = 30;
       query = el.value;
       ctx.render();
       const next = document.getElementById('query');
