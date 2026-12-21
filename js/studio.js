@@ -1,5 +1,6 @@
+import { cancelButton, cancelCompletion, completed } from './completion.js';
 import { energy, paintEnergy } from './energy.js';
-import { subjectHeader, examArt, quickChecks, completeExam, motif, kinds } from './exam-board.js';
+import { subjectHeader, examArt, quickChecks, completeExam, coursePalette, kinds } from './exam-board.js';
 import { journal, quickEvent, journalNote } from './journal.js';
 import { designDashboard } from './faces.js';
 import { asLand } from './land.js';
@@ -301,27 +302,35 @@ export function studio(ctx) {
         ['Календарь', 'Календарь'],
         ['Доска', 'Канбан'],
       ];
-    const filtered = sort(
-      all
-        .filter(searchMatches)
-        .filter((r) =>
-          taskFilter === 'Архив'
-            ? r.done
-            : !r.done &&
-              (taskFilter === 'Просрочено'
-                ? due(r)
-                : taskFilter === 'Сегодня'
-                  ? r.date === today()
-                  : taskFilter === 'Завтра'
-                    ? r.date === add(today(), 1)
-                    : true),
-        ),
-    );
+    const filtered =
+      taskFilter === 'Архив'
+        ? completed(all.filter(searchMatches))
+        : sort(
+            all
+              .filter(searchMatches)
+              .filter(
+                (r) =>
+                  !r.done &&
+                  (taskFilter === 'Просрочено'
+                    ? due(r)
+                    : taskFilter === 'Сегодня'
+                      ? r.date === today()
+                      : taskFilter === 'Завтра'
+                        ? r.date === add(today(), 1)
+                        : true),
+              ),
+          );
+    const recent =
+      taskView === 'Список' &&
+      taskFilter !== 'Архив' &&
+      !query &&
+      completed(all).find((r) => r.finished === today());
+
     const top =
       heading('Задачи', 'Открыто · ' + all.filter((r) => !r.done).length, addBtn('task')) +
       '<div class="quick task-quick">' +
       btn('natural', 'Быстрый ввод') +
-      btn('bulk', 'Выбрать') +
+      (all.some((t) => !t.done) ? btn('bulk', 'Выбрать') : '') +
       btn('tab', 'План недели', 'board') +
       '</div><details class="task-plans"><summary>Распланировать задачи</summary><div class="quick">' +
       btn('propose', 'На завтра', '1') +
@@ -337,6 +346,13 @@ export function studio(ctx) {
         .map((x) => btn('task-filter', x, x, taskFilter === x ? 'selected' : ''))
         .join('') +
       '</div>' +
+      (recent
+        ? '<div class="recent-check"><span><small>Выполнено сегодня</small><strong>' +
+          esc(recent.title) +
+          '</strong></span>' +
+          cancelButton(recent) +
+          '</div>'
+        : '') +
       (taskView === 'Календарь'
         ? monthGrid(d, (k) => filtered.filter((r) => r.date === k).length, 'pick-date') +
           section(
@@ -372,7 +388,7 @@ export function studio(ctx) {
               p = progress(list),
               hw = list.filter((r) => r.kind === kinds[0]),
               next = sort(hw.filter((r) => !r.done))[0];
-            const [, shade, tint] = motif(v.name);
+            const [, shade, tint] = coursePalette(v);
             return (
               '<article class="exam-mini" style="--shade:' +
               shade +
@@ -406,6 +422,7 @@ export function studio(ctx) {
                 i + '|0',
                 'mini-check',
               ) +
+              cancelButton(completed(hw)[0]) +
               '</article>'
             );
           })
@@ -460,13 +477,7 @@ export function studio(ctx) {
             ? '<details class="exam-log"><summary>Выполнено · ' +
               p.done +
               '</summary>' +
-              rows(
-                list
-                  .filter((r) => r.done)
-                  .reverse()
-                  .sort((a, b) => b.finished.localeCompare(a.finished)),
-                '',
-              ) +
+              rows(completed(list), '') +
               '</details>'
             : ''),
         addBtn('task'),
@@ -658,33 +669,35 @@ export function studio(ctx) {
             '</b></div>',
         ),
       ) +
-      section(
-        'Прогресс по предметам',
-        subjects
-          .map((s, i) => {
-            const p = progress(schoolTasks(records(), s));
-            return btn(
-              'exam-sub',
-              '<span>' + esc(s) + '</span><b>' + (p.pct === null ? '—' : p.pct + '%') + '</b>',
-              i,
-              'entry',
-            );
-          })
-          .join(''),
-      ) +
-      section(
-        'Динамика пробников',
-        toolbar('Предмет', subjects, subject) +
-          chart(
-            mock.map((r) => ({
-              value: r.score,
-              label: dateText(r.date),
-              info: dateText(r.date) + ' · ' + r.score,
-            })),
-            data().exam.find((x) => x.name === subject)?.max || 100,
-            'Баллы за всё время',
-          ),
-      ) +
+      (subjects.length
+        ? section(
+            'Прогресс по предметам',
+            subjects
+              .map((s, i) => {
+                const p = progress(schoolTasks(records(), s));
+                return btn(
+                  'exam-sub',
+                  '<span>' + esc(s) + '</span><b>' + (p.pct === null ? '—' : p.pct + '%') + '</b>',
+                  i,
+                  'entry',
+                );
+              })
+              .join(''),
+          ) +
+          section(
+            'Динамика пробников',
+            toolbar('Предмет', subjects, subject) +
+              chart(
+                mock.map((r) => ({
+                  value: r.score,
+                  label: dateText(r.date),
+                  info: dateText(r.date) + ' · ' + r.score,
+                })),
+                data().exam.find((x) => x.name === subject)?.max || 100,
+                'Баллы за всё время',
+              ),
+          )
+        : '') +
       section(
         'Журнал времени',
         rows(sort(of('log').filter((r) => dates.includes(r.date))).reverse(), 'За этот период записей нет.'),
@@ -952,6 +965,9 @@ export function studio(ctx) {
       case 'notes-filter':
         notesFilter = x;
         ctx.render();
+        break;
+      case 'cancel-completion':
+        await cancelCompletion(ctx, x);
         break;
       case 'exam-plus': {
         if (ctx.busy()) return true;

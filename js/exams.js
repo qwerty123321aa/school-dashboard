@@ -87,7 +87,8 @@ export function configure(c, i) {
     'Параметры экзамена',
     field('title', 'Предмет', 'text', v.name, 'maxlength="70" required') +
       picker(v.name, s) +
-      field('color', 'Цвет', 'color', v.color) +
+      field('color', 'Цвет шапки и карточки', 'color', v.color) +
+      '<label class="check"><input type="checkbox" name="defaultColor">Вернуть стандартный цвет предмета</label>' +
       field('date', 'Дата экзамена', 'date', v.date) +
       field('max', 'Максимальный балл', 'number', v.max, 'min="1" max="10000" required') +
       '<div class="grid2">' +
@@ -106,7 +107,14 @@ export function configure(c, i) {
       c.update((n) => {
         const item = n.exam[i],
           name = f.get('title').trim();
+        const defaultColor = f.has('defaultColor');
+        const customColor =
+          !defaultColor &&
+          (item.customColor ||
+            item.color !== course(item.name, item.mode).color ||
+            f.get('color').toLowerCase() !== item.color.toLowerCase());
         if (name !== item.name) {
+          if (n.timer?.ege && n.timer.subject === item.name) n.timer.subject = name;
           if ([...n.exam, ...n.archived].some((x) => x.name === name)) throw Error('Этот предмет уже есть.');
           for (const a of [n.records, n.practice || [], n.library])
             for (const x of a)
@@ -124,7 +132,9 @@ export function configure(c, i) {
           n.records.some((x) => x.type === 'mock' && x.subject === name && x.score > item.max)
         )
           throw Error('Результат выше выбранной шкалы.');
-        for (const k of ['date', 'source', 'priority', 'color']) item[k] = f.get(k);
+        for (const k of ['date', 'source', 'priority']) item[k] = f.get(k);
+        item.customColor = !!customColor;
+        item.color = customColor ? f.get('color') : course(name, item.mode).color;
         n.subjectIcons = n.subjectIcons.filter((x) => x.subject !== name);
         if (f.get('icon') !== 'auto') n.subjectIcons.push({ subject: name, icon: f.get('icon') });
       }, 'Экзамен · ' + v.name),

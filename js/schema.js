@@ -115,7 +115,15 @@ const attachment = (v) =>
     /^data:application\/octet-stream;base64,[\w+/=]+$/.test(v.payload));
 export function checkRecord(r, check) {
   check(
-    attachment(r.file) &&
+    (r.completion === undefined ||
+      (r.type === 'task' &&
+        r.done &&
+        r.completion &&
+        Number.isSafeInteger(r.completion.at) &&
+        r.completion.at >= 0 &&
+        typeof r.completion.quick === 'boolean' &&
+        int(r.completion.previous, 99))) &&
+      attachment(r.file) &&
       (r.percent === undefined || int(r.percent, 100)) &&
       (r.tags === undefined || text(r.tags, 300)),
   );
@@ -159,6 +167,7 @@ export function checkV3(s, check, morning) {
   for (const c of courses) {
     check(
       named(c.name) &&
+        (c.customColor === undefined || typeof c.customColor === 'boolean') &&
         modes.includes(c.mode) &&
         int(c.max, 10000) &&
         c.max > 0 &&

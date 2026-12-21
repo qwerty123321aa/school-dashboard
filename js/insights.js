@@ -1,3 +1,4 @@
+import { finishTask, cancelButton } from './completion.js';
 import { local, add, weekday, label, minute, daily } from './calendar.js';
 import { estimate, free, event, hhmm } from './planning.js';
 import { dailyMinutes, row, rows, conflicts } from './records.js';
@@ -103,7 +104,9 @@ export function board(list) {
           list
             .filter((v) => (v.done ? 2 : v.percent || v.steps?.some((t) => t.done) ? 1 : 0) === i)
             .map(
-              (v) => row(v) + btn('stage', i === 2 ? 'Вернуть' : i ? 'Завершить' : 'Начать', v.id, 'textbtn'),
+              (v) =>
+                row(v) +
+                (i === 2 ? cancelButton(v) : btn('stage', i ? 'Завершить' : 'Начать', v.id, 'textbtn')),
             )
             .join('') || empty('Пусто'),
         ),
@@ -141,8 +144,7 @@ export function bulk(c) {
             .filter((r) => ids.includes(r.id))
             .forEach((r) => {
               if (op === 'Перенести') r.date = f.get('date');
-              else if (op === 'Завершить')
-                Object.assign(r, { done: true, percent: 100, finished: local().date });
+              else if (op === 'Завершить') finishTask(s, r);
               else r.priority = op;
             }),
         'Групповая правка',
@@ -278,7 +280,11 @@ export function alerts(s) {
   return (
     heading('Уведомления', 'Ближайшие сроки и пересечения') +
     section('Конфликты', rows(hits, 'Пересечений с занятиями нет')) +
-    section('До завтра включительно', rows(items, 'Срочных задач нет'), btn('bulk', 'Перенести')) +
+    section(
+      'До завтра включительно',
+      rows(items, 'Срочных задач нет'),
+      items.length ? btn('bulk', 'Перенести') : '',
+    ) +
     section(
       'Напоминания',
       empty('В браузере работают при открытом приложении.'),

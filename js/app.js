@@ -51,7 +51,7 @@ const app = $('#app'),
   nav = $('#nav'),
   sheet = $('#sheet');
 let revertLatest;
-async function undoable(fn, title, message) {
+async function undoable(fn, title, message, label = 'Отменить', action = 'undo-latest') {
   const before = data;
   await update(fn, title);
   const after = data;
@@ -63,7 +63,7 @@ async function undoable(fn, title, message) {
     }, 'Отмена · ' + title);
   };
   toast(message(), 6500);
-  $('#toast').insertAdjacentHTML('beforeend', btn('undo-latest', 'Отменить'));
+  $('#toast').insertAdjacentHTML('beforeend', btn(action, label));
 }
 function toast(msg, delay = 3400) {
   const el = $('#toast');
@@ -504,7 +504,7 @@ function settings() {
       preference('export', 'Скачать резервную копию JSON', 'notes') +
         preference('import', 'Импортировать JSON', 'plus') +
         preference('backup', 'История резервных копий', 'clock') +
-        preference('reset', 'Сбросить настройки и расписание', 'settings', '', true),
+        preference('reset', 'Очистить данные профиля', 'settings', '', true),
     ) +
     '<input type="file" hidden id="file" accept=".json,application/json"><div class="card"><h2>Приложение</h2><p class="hint">' +
     esc([data.level, data.group, data.zone].filter(Boolean).join(' · ')) +
@@ -642,7 +642,8 @@ function liveValues(c, s) {
           : 'До конца ' + minutes + ' мин';
   }
 }
-let lastPhase = '',
+let observedDay,
+  lastPhase = '',
   swFailed = false;
 function tick(notify = true) {
   features.tick();
@@ -669,6 +670,13 @@ function tick(notify = true) {
       .catch(() => {});
   }
   lastPhase = phase;
+  if (!sheet.open && !pending && !document.body.classList.contains('sorting-slots')) {
+    if (observedDay && observedDay !== c.date && chosen === observedDay) {
+      chosen = c.date;
+      signature = '';
+    }
+    observedDay = c.date;
+  }
   if (signature !== key(c, s)) render();
   else liveValues(c, s);
 }
@@ -997,6 +1005,7 @@ document.addEventListener('click', async (e) => {
       case 'portrait':
         editPhoto(context, profileName());
         break;
+      case 'undo-task':
       case 'undo-latest':
         if (revertLatest) {
           await revertLatest();
@@ -1240,7 +1249,7 @@ document.addEventListener('change', async (e) => {
       const incoming = migrate(JSON.parse(await file.text()));
       confirmAction(
         'Импортировать данные?',
-        'Расписание, календарь и оформление будут восстановлены из выбранного файла.',
+        'Все записи и настройки текущего профиля заменятся данными из файла. Предыдущее состояние останется в истории резервных копий.',
         () => replace(incoming),
       );
     } catch (err) {
@@ -1278,10 +1287,6 @@ const context = {
   setDate: (d) => {
     chosen = d;
     render();
-  },
-  toastUndo: () => {
-    toast('Задание обновлено');
-    $('#toast').insertAdjacentHTML('beforeend', btn('undo-task', 'Отменить'));
   },
   modal,
   confirm: confirmAction,

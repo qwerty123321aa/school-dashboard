@@ -1,6 +1,7 @@
-import { btn, esc, icon, dateText } from './ui.js';
+import { finishTask, caption, kinds, quickTitle, completed, cancelButton } from './completion.js';
+import { btn, esc, icon } from './ui.js';
 import { local } from './calendar.js';
-import { catalogue } from './schema.js';
+import { catalogue, course } from './schema.js';
 const themes = [
   ['Аа', '#9e286d', '#ffb9cf'],
   ['π', '#2944b1', '#b5deff'],
@@ -29,6 +30,15 @@ export function motif(name) {
     Array.from(name).slice(0, 2).join('').toUpperCase(),
     'hsl(' + hash + ' 60% 33%)',
     'hsl(' + hash + ' 86% 85%)',
+  ];
+}
+export function coursePalette(cfg) {
+  const base = motif(cfg.name);
+  if (!cfg.color || (cfg.color === course(cfg.name, cfg.mode).color && !cfg.customColor)) return base;
+  return [
+    base[0],
+    'color-mix(in srgb,' + cfg.color + ' 55%,#130621)',
+    'color-mix(in srgb,' + cfg.color + ' 48%,white)',
   ];
 }
 export function examArt(name) {
@@ -70,7 +80,7 @@ export function examArt(name) {
   );
 }
 export function subjectHeader(cfg) {
-  const [symbol, shade, tint] = motif(cfg.name);
+  const [, shade, tint] = coursePalette(cfg);
   return (
     '<div class="subject-banner" style="--shade:' +
     shade +
@@ -86,8 +96,7 @@ export function subjectHeader(cfg) {
     '</div>'
   );
 }
-export const kinds = ['Домашнее задание', 'Вебинар', 'Практика'];
-const caption = ['ДЗ по вебинару', 'Вебинар', 'Практика'];
+export { kinds };
 export function quickChecks(list, index) {
   return (
     '<div class="checks">' +
@@ -96,17 +105,22 @@ export function quickChecks(list, index) {
         const items = list.filter((r) => r.kind === kind);
         const due = items.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date))[0];
         const done = items.filter((r) => r.done).length;
-        return btn(
-          'exam-plus',
-          '<span><small>' +
-            caption[i] +
-            '</small><strong>' +
-            done +
-            '<i aria-hidden="true">✓</i></strong><em>' +
-            (due ? 'Выполнить · ' + esc(due.title) : '＋ Отметить') +
-            '</em></span>',
-          index + '|' + i,
-          'check-tile',
+        return (
+          '<div class="check-pair">' +
+          btn(
+            'exam-plus',
+            '<span><small>' +
+              caption[i] +
+              '</small><strong>' +
+              done +
+              '<i aria-hidden="true">✓</i></strong><em>' +
+              (due ? 'Выполнить · ' + esc(due.title) : '＋ Отметить') +
+              '</em></span>',
+            index + '|' + i,
+            'check-tile',
+          ) +
+          cancelButton(completed(items)[0]) +
+          '</div>'
         );
       })
       .join('') +
@@ -122,10 +136,10 @@ export function completeExam(n, index, k, date = local().date) {
   );
   const entry = items.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (entry) {
-    Object.assign(entry, { done: true, finished: date, percent: 100 });
+    finishTask(n, entry, date);
     return entry.title;
   }
-  const title = caption[k] + ' · ' + dateText(date);
+  const title = quickTitle(k, date);
   n.records.push({
     type: 'task',
     id: crypto.randomUUID(),
@@ -135,10 +149,8 @@ export function completeExam(n, index, k, date = local().date) {
     kind,
     priority: 'Обычный',
     ege: true,
-    done: true,
-    finished: date,
     body: '',
-    percent: 100,
   });
+  finishTask(n, n.records.at(-1), date, true);
   return caption[k];
 }

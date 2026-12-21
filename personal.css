@@ -214,7 +214,7 @@ body > .slot-ghost {
   text-align: left;
   padding: 0;
   display: flex;
-  flex: 1;
+  flex: none;
   flex-direction: column;
   align-items: stretch;
 }
@@ -241,7 +241,7 @@ body > .slot-ghost {
   position: relative;
   padding: 10px 13px 13px;
   min-height: 125px;
-  flex: 1;
+  flex: none;
 }
 .exam-open .mini-banner::after {
   content: '↗';
@@ -677,4 +677,117 @@ html[data-face='6'][data-page='focus'] #app > .panel:has(.energy) {
   .portrait {
     width: 63px;
   }
+}
+
+/* These actions stay next to the result after the confirmation toast closes. */
+.check-pair {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.check-pair .check-tile {
+  width: 100%;
+  flex: 1;
+}
+#app .unfinish {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 16px;
+  color: var(--el-decor);
+  background: var(--el-wash);
+  font-size: 0.84rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+#app .unfinish svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#app .unfinish:active {
+  transform: scale(0.97);
+}
+#app .unfinish:focus-visible {
+  outline: 2px solid var(--el-decor);
+  outline-offset: -2px;
+}
+#app .exam-mini > .unfinish {
+  margin: 0 8px 8px;
+}
+#app :is(.check-pair, .exam-mini) > .unfinish {
+  font-size: 0.8rem;
+  padding: 5px 3px;
+  color: var(--el-decor);
+  background: color-mix(in srgb, var(--el-decor) 9%, var(--card));
+}
+#app .exam-mini .mini-check:has(+ .unfinish) {
+  margin-bottom: 4px;
+}
+#app .done-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+#app .done-row .land-task {
+  width: 100%;
+  border: 0;
+}
+#app .done-row:last-child {
+  border-bottom: 0;
+}
+#app .recent-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--card);
+  border-radius: 20px;
+  margin: 12px 0;
+}
+#app .recent-check span {
+  min-width: 0;
+}
+#app .recent-check strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app .recent-check small {
+  color: var(--muted);
+}
+#app .recent-check button {
+  flex-shrink: 0;
+}
+@media (max-width: 380px) {
+  #app .check-pair .unfinish svg {
+    display: none;
+  }
+  #app .check-pair .unfinish {
+    font-size: 0.76rem;
+  }
+}
+
+#app .exam-open {
+  flex: none;
+  justify-content: flex-start;
+}
+#app .exam-mini .mini-check {
+  flex: none;
+}
+#app .checks:has(.unfinish) .check-pair:not(:has(.unfinish)) .check-tile {
+  margin-bottom: 48px;
 }

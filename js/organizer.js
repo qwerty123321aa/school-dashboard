@@ -1,3 +1,4 @@
+import { finishTask, reopenTask } from './completion.js';
 import { local, add, daily, minute, weekday } from './calendar.js';
 import { btn, esc, field, save, section, heading, panel, empty, dateText, fmtMin } from './ui.js';
 import { free, prefs, hhmm, suggestions, event, estimate, eventEnded, simulate } from './planning.js';
@@ -7,8 +8,7 @@ const today = () => local().date,
 const close = () => document.querySelector('dialog').close();
 export function organizer(c) {
   let options = [],
-    simulations = [],
-    undo = null;
+    simulations = [];
   const data = () => c.data(),
     lookup = (id) => data().records.find((r) => r.id === id);
   function tomorrowCard() {
@@ -550,33 +550,20 @@ export function organizer(c) {
             ).finished;
           }
         }
-        await c.update(
-          (n) =>
-            Object.assign(
-              n.records.find((t) => t.id === x),
-              { done, percent: done ? 100 : 0, finished: done ? today() : '' },
-            ),
+        await c.undoable(
+          (n) => {
+            const task = n.records.find((t) => t.id === x);
+            if (done) finishTask(n, task);
+            else reopenTask(task);
+          },
           'Статус задания',
+          () => (done ? 'Задание выполнено' : 'Задание снова открыто'),
+          'Отменить',
+          'undo-task',
         );
-        undo = { id: x, done: r.done, percent: r.percent, finished: r.finished };
         close();
-        c.toastUndo();
         break;
       }
-      case 'undo-task':
-        if (undo) {
-          const v = undo;
-          await c.update((n) => {
-            const t = n.records.find((t) => t.id === v.id);
-            if (t) {
-              t.done = v.done;
-              t.percent = v.percent;
-              t.finished = v.finished;
-            }
-          }, 'Отмена');
-          undo = null;
-        }
-        break;
       case 'availability': {
         const p = prefs(data());
         c.modal(

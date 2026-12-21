@@ -1,3 +1,4 @@
+import { finishTask } from './completion.js';
 import { manual } from './manual.js';
 import { btn, esc, icon, save, section, heading, field, empty } from './ui.js';
 import { local, add } from './calendar.js';
@@ -90,6 +91,10 @@ export function extraPage(s, page) {
           'Выберите импорт, обрежьте снимок до нужного класса и нажмите «Распознать». Проверьте столбцы, номера и время. Каждая строка — номер, интервал, предмет, кабинет. Для нескольких дней добавьте заголовки Пн, Вт и т. д.',
         ],
         [
+          'Как отменить выполнение ДЗ?',
+          'В экзаменах нажмите «Отменить» под счётчиком. Для более раннего задания откройте «Выполнено» у предмета или «Задачи → Архив». Снятие быстрой отметки уменьшает счётчик. Запланированное задание возвращается в открытые с прежней готовностью, если она известна.',
+        ],
+        [
           'Как восстановить изменения?',
           'В инструментах есть отмена и список копий до изменений. Восстановление возвращает весь профиль на выбранный момент. Для переноса на другое устройство скачайте полную копию JSON.',
         ],
@@ -111,12 +116,13 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.5 · ЕГЭLAND</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.6 · ЕГЭLAND</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          ['3.6', 'Постоянная отмена у счётчиков и в архиве. Снятие отметки возвращает прогресс задания.'],
           [
             '3.5',
             'Редактор дня, обмен уроков, быстрые отметки по экзаменам, фото профиля, ежедневник и огненный таймер.',
@@ -347,9 +353,8 @@ export async function extraAction(c, a, x) {
       await c.update((n) => {
         const t = n.records.find((r) => r.id === x);
         const done = !t.done && (t.percent > 0 || t.steps?.some((k) => k.done));
-        t.percent = done ? 100 : t.done ? 0 : 1;
-        t.done = !!done;
-        t.finished = done ? local().date : '';
+        if (done) finishTask(n, t);
+        else if (!t.done) t.percent = 1;
       }, 'Статус задачи');
       break;
     case 'propose':

@@ -1,3 +1,4 @@
+import { finishTask, cancelButton } from './completion.js';
 import { fileRead, fileField } from './library.js';
 import { local, daily, minute, add } from './calendar.js';
 import { activity, subjects, priorities, planKinds } from './model.js';
@@ -15,6 +16,10 @@ export function allSubjects(s) {
   return [
     ...new Set([
       ...subjects,
+      ...Object.values(s.overrides)
+        .flat()
+        .filter(Boolean)
+        .map((x) => x.name),
       ...(s.second?.week.flat() || []).filter(Boolean).map((x) => x.name),
       ...s.week
         .flat()
@@ -28,7 +33,8 @@ export function row(r) {
   if (r.type === 'task') {
     const late = !r.done && r.date < local().date;
     const meta = [r.kind, r.tags, !r.done && r.percent ? r.percent + '%' : ''].filter(Boolean).join(' · ');
-    const when = (r.done ? 'Выполнено · ' : late ? 'Просрочено · ' : '') + dateText(r.date);
+    const when =
+      (r.done ? 'Выполнено · ' : late ? 'Просрочено · ' : '') + dateText(r.done ? r.finished : r.date);
     return btn(
       'record',
       '<span><span class="task-meta"><b>' +
@@ -85,7 +91,17 @@ export function row(r) {
   );
 }
 export const rows = (list, msg) =>
-  list.length ? '<div class="entries">' + list.map(row).join('') + '</div>' : empty(msg);
+  list.length
+    ? '<div class="entries">' +
+      list
+        .map((r) =>
+          r.type === 'task' && r.done
+            ? '<div class="done-row">' + row(r) + cancelButton(r) + '</div>'
+            : row(r),
+        )
+        .join('') +
+      '</div>'
+    : empty(msg);
 export function conflicts(s, r) {
   const blocks = [
     ...daily(s, r.date).entries.map((x) => ({ title: x.name, a: minute(x.start), b: minute(x.end) })),
@@ -257,7 +273,14 @@ export function editor(ctx, type, id = '', preset = {}) {
       else delete item.estimate;
       await fileRead(f, item);
     }
-    if (type === 'task') item.finished = item.done ? old?.finished || local().date : '';
+    if (type === 'task') {
+      if (item.done && !old?.done) finishTask(s, item, local().date, false, old?.percent ?? 0);
+      else if (item.done && old?.completion) item.completion = { ...old.completion, quick: false };
+      else if (!item.done) {
+        item.finished = '';
+        delete item.completion;
+      }
+    }
     if (type === 'note') {
       item.category = f.get('category').trim();
       item.star = f.has('star');
@@ -280,6 +303,7 @@ export function editor(ctx, type, id = '', preset = {}) {
             for (let k = 1; k < Number(f.get('copies')); k++)
               n.records.push({
                 ...item,
+                completion: undefined,
                 id: crypto.randomUUID(),
                 date: add(item.date, k * (f.get('repeat') === 'Ежедневно' ? 1 : 7)),
                 done: false,
@@ -306,7 +330,11 @@ export function editor(ctx, type, id = '', preset = {}) {
       f.done.checked = Number(f.percent.value) === 100;
     };
     f.done.onchange = () => {
-      f.percent.value = f.done.checked ? 100 : 0;
+      f.percent.value = f.done.checked
+        ? 100
+        : old?.done
+          ? (old.completion?.previous ?? 0)
+          : (old?.percent ?? 0);
     };
   }
   if (type === 'mock') {

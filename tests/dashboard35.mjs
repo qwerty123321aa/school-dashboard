@@ -51,9 +51,18 @@ test('Exam shortcut uses only matching work by earliest due date and then adds i
   assert(t.done);
   assert.equal(t.percent, 100);
   s.records.push(
-    { ...t, id: 'later', done: false, finished: '', percent: 0, date: '2026-12-17' },
-    { ...t, id: 'first', done: false, finished: '', percent: 0, date: '2026-12-10' },
-    { ...t, id: 'school', ege: false, done: false, finished: '', percent: 0, date: '2026-11-29' },
+    { ...t, completion: undefined, id: 'later', done: false, finished: '', percent: 0, date: '2026-12-17' },
+    { ...t, completion: undefined, id: 'first', done: false, finished: '', percent: 0, date: '2026-12-10' },
+    {
+      ...t,
+      completion: undefined,
+      id: 'school',
+      ege: false,
+      done: false,
+      finished: '',
+      percent: 0,
+      date: '2026-11-29',
+    },
   );
   completeExam(s, 0, 1, date);
   completeExam(s, 1, 0, date);
