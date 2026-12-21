@@ -111,12 +111,16 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.1 · Фоны и карточки</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.2 · Карточки и таймеры</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          [
+            '3.2',
+            'Пять новых стилей и «Классика». Независимый выбор фона, карточек и таймера с предпросмотром.',
+          ],
           ['3.1', 'Шесть фонов, свои фотографии, настройка размытия, затемнения и прозрачности карточек.'],
           [
             '3.0',
@@ -128,7 +132,7 @@ export function extraPage(s, page) {
           .map(([v, t]) => '<div class="entry"><b>' + v + '</b><span>' + t + '</span></div>')
           .join(''),
       ) +
-      empty('Локальное распознавание Tesseract.js · Manrope · QR Code Generator')
+      empty('Локальное распознавание Tesseract.js · Manrope · Oswald · QR Code Generator')
     );
 }
 export async function extraAction(c, a, x) {

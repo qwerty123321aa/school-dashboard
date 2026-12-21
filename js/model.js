@@ -1,3 +1,4 @@
+import { clocks, faces } from './faces.js';
 import { validWallpaper } from './wallpaper.js';
 import { validDate, validBells, initial, local } from './calendar.js';
 import { validate as validateSchedule } from './storage.js';
@@ -63,6 +64,7 @@ export function migrate(value = initial()) {
 export function validate(s) {
   check(s?.version === 2);
   check(validWallpaper(s.wallpaper));
+  check(s.customOrder === undefined || typeof s.customOrder === 'boolean');
   validateSchedule({
     ...s,
     version: 1,
@@ -113,9 +115,10 @@ export function validate(s) {
   );
   const design = (v) =>
     v &&
-    ['Orbit', 'Paper', 'Aurora', 'Mono'].includes(v.style) &&
+    ['Стандарт', 'Orbit', 'Paper', 'Aurora', 'Mono'].includes(v.style) &&
+    (v.cards === undefined || faces.includes(v.cards)) &&
     ['Лента', 'Шкала', 'Ежедневник'].includes(v.view) &&
-    ['Кольцо', 'Полоса', 'Цифры'].includes(v.clock) &&
+    clocks.includes(v.clock) &&
     ['Цветные', 'Контурные', 'Монохромные'].includes(v.icons) &&
     ['Как на телефоне', 'Минимум', 'Выразительные'].includes(v.motion) &&
     /^#[0-9a-f]{6}$/i.test(v.accent);

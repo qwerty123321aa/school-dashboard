@@ -1,3 +1,4 @@
+import { paintTime } from './faces.js';
 import { template, even, setZone, ZONE } from './calendar.js';
 import { subjects } from './model.js';
 import { blank } from './schema.js';
@@ -5,7 +6,7 @@ import { onboarding } from './setup.js';
 import { extraAction } from './hub.js';
 import { select } from './ui.js';
 import { roster, profile, profileName, switchProfile, setName, createProfile } from './profiles.js';
-import { applyWallpaper, wallpaperPanel } from './wallpaper.js';
+import { applyWallpaper } from './wallpaper.js';
 import { atelier, applyLook } from './atelier.js';
 import {
   initial,
@@ -149,6 +150,8 @@ function theme() {
     data.font === 'Manrope' ? 'Manrope,system-ui' : data.font === 'Georgia' ? 'Georgia,serif' : 'system-ui',
   );
   r.dataset.page = page;
+  r.toggleAttribute('data-bright', lum(bg) > 0.4);
+  r.toggleAttribute('data-faint', data.wallpaper?.transparency > 52);
   for (const [k, v] of Object.entries({
     '--fg-a':
       lum(card) > 0.45 && lum(data.accent) > 0.25
@@ -485,7 +488,7 @@ function render() {
   if (page === 'exam' && data.mode === 'Отключены') page = 'home';
   const screen =
     page === 'home'
-      ? features.dashboard(home(c, s), c)
+      ? features.dashboard(home(c, s), c, s)
       : page === 'settings'
         ? settings()
         : page === 'week'
@@ -568,24 +571,39 @@ function liveValues(c, s) {
   const fraction = full ? Math.max(0, Math.min(1, (c.sec - minute(s.first.start) * 60) / full)) : 0;
   app.style.setProperty('--day-progress', fraction * 100 + '%');
 
-  if ($('#count')) $('#count').textContent = s.until !== null ? duration(s.until - c.sec) : s.total;
+  const currentTime = app.querySelector('.sd-current time');
+  if (currentTime && currentTime.textContent !== c.time) currentTime.textContent = c.time;
   const begin = s.active ? minute(s.active.start) * 60 : s.previous ? minute(s.previous.end) * 60 : 0;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   app.style.setProperty(
     '--bell-progress',
     (s.until === null ? 0 : 100 * (1 - clamp((c.sec - begin) / (s.until - begin)))) + '%',
   );
+  const part = s.until === null ? 0 : clamp((c.sec - begin) / (s.until - begin));
+  if ($('#count')) paintTime($('#count'), s.until !== null ? duration(s.until - c.sec) : s.total, part);
+  const segment = app.querySelector('.sd-segments .in-class');
+  if (segment) segment.style.setProperty('--elapsed', 100 * part + '%');
   if ($('#arc'))
     $('#arc').style.strokeDashoffset =
       s.until !== null ? 100 * clamp((c.sec - begin) / (s.until - begin)) : 0;
-  if (s.total && $('#progress')) {
+  if (s.total && $('#remaining')) {
     const end = minute(s.last.end) * 60,
       first = minute(s.first.start) * 60,
       p = Math.round(100 * clamp((c.sec - first) / (end - first)));
-    $('#progress').style.width = p + '%';
-    $('#percent').textContent = p + '%';
-    $('#remaining').textContent =
-      c.sec >= end ? 'Завершён' : 'До конца ' + Math.ceil((end - c.sec) / 60) + ' мин';
+    if ($('#progress')) $('#progress').style.width = p + '%';
+    if ($('#percent')) $('#percent').textContent = p + '%';
+    const minutes = Math.ceil((end - c.sec) / 60);
+    const left =
+      minutes >= 60
+        ? Math.floor(minutes / 60) + ' ч' + (minutes % 60 ? ' ' + (minutes % 60) + ' мин' : '')
+        : minutes + ' мин';
+    const remaining = $('#remaining');
+    remaining.textContent =
+      c.sec >= end
+        ? 'Завершён'
+        : remaining.closest('.sd-foot')
+          ? 'До конца ' + left
+          : 'До конца ' + minutes + ' мин';
   }
 }
 let lastPhase = '',
@@ -866,7 +884,10 @@ function design() {
       save,
     (f) =>
       update((n) => {
-        delete n.look;
+        if (n.look) {
+          if (n.theme !== f.get('theme')) n.look.style = 'Стандарт';
+          n.look.accent = f.get('accent');
+        }
         for (const k of ['theme', 'accent', 'background', 'surface', 'ink']) n[k] = f.get(k);
         n.round = Number(f.get('round'));
         n.compact = f.has('compact');
@@ -1027,9 +1048,6 @@ document.addEventListener('click', async (e) => {
             render();
           },
         );
-        break;
-      case 'wallpaper':
-        wallpaperPanel({ data: () => data, modal, update });
         break;
       case 'atelier':
         atelier({ data: () => data, modal, update });

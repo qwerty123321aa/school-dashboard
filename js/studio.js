@@ -1,3 +1,5 @@
+import { faceOf, clockOf, designDashboard, timerMarkup } from './faces.js';
+import { tomorrow } from './calendar.js';
 import { epoch } from './calendar.js';
 import { details, configure as examSettings } from './exams.js';
 import { widgets, board, report } from './insights.js';
@@ -140,9 +142,14 @@ export function studio(ctx) {
     btn('tab', icon(glyph[k] ?? 'week') + '<span>' + pages[k] + '</span>' + icon('arrow'), k, 'destination');
   const dateInput = () =>
     '<input aria-label="Дата просмотра" type="date" id="date" value="' + ctx.date() + '">';
+  // Keep the user's ordering. In the unmodified legacy template the lesson was fifth.
+  function displayOrder(s) {
+    if (!faceOf(s.look) || s.customOrder || s.layout.join() !== Object.keys(cards).join()) return s.layout;
+    return ['lesson', 'progress', ...s.layout.filter((k) => k !== 'lesson' && k !== 'progress')];
+  }
   function layout() {
-    return data()
-      .layout.map(
+    return displayOrder(data())
+      .map(
         (k, i) =>
           '<div class="layout-row"><label class="check"><input type="checkbox" name="visible" value="' +
           k +
@@ -160,12 +167,16 @@ export function studio(ctx) {
   function configure() {
     ctx.modal('Карточки главной', '<div id="layout">' + layout() + '</div>' + save, (f) =>
       ctx.update((n) => {
-        n.layout = [...document.querySelectorAll('#layout input')].map((x) => x.value);
+        const order = [...document.querySelectorAll('#layout input')].map((x) => x.value);
+        if (order.join() !== displayOrder(n).join()) {
+          n.layout = order;
+          n.customOrder = true;
+        }
         n.hidden = n.layout.filter((k) => !f.getAll('visible').includes(k));
       }, 'Карточки главной'),
     );
   }
-  function dashboard(legacy, c) {
+  function dashboard(legacy, c, state) {
     const s = data(),
       all = of('task').filter((r) => !r.done),
       pending = sort(all.filter((r) => r.date > c.date)).slice(0, 3),
@@ -176,6 +187,16 @@ export function studio(ctx) {
     const hero = d.querySelector('.hero'),
       list = d.querySelector('.list'),
       day = d.querySelector('.card');
+    const face = faceOf(s.look);
+    if (!face && clockOf(s.look) >= 3 && state.until !== null) {
+      hero.querySelector('.dial').outerHTML = timerMarkup(
+        clockOf(s.look),
+        state.active ? 'До звонка' : state.kind === 'break' ? 'До конца перемены' : 'До начала',
+        state.active?.start || state.previous?.end,
+        state.active?.end || state.next?.start,
+      );
+      hero.classList.add('sd-custom-clock');
+    }
     const homeCards = {
       ...widgets(s, c),
       lesson: hero.outerHTML,
@@ -223,19 +244,31 @@ export function studio(ctx) {
         addBtn('note', 'Записать'),
       ),
     };
+    const order = displayOrder(s);
+    if (face) designDashboard(s, c, state, homeCards, state.next ? null : tomorrow(s, c.date), order);
     const hour = Number(c.time.slice(0, 2)),
       greet =
         hour < 6 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
     return (
-      '<div class="dateline">' +
-      esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
-      '</div>' +
-      heading(
-        greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName()),
-        '',
-        btn('layout', icon('settings'), '', 'iconbtn layout-btn'),
-      ) +
-      btn('tab', 'План недели ' + icon('arrow'), 'board', 'plan-link') +
+      (face
+        ? '<div class="sd-top"><div class="sd-date">' +
+          esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
+          '</div>' +
+          btn('layout', icon('settings'), '', 'iconbtn layout-btn') +
+          '<span>' +
+          esc(greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName())) +
+          '</span>' +
+          btn('tab', 'План недели ' + icon('arrow'), 'board', 'sd-all') +
+          '</div>'
+        : '<div class="dateline">' +
+          esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
+          '</div>' +
+          heading(
+            greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName()),
+            '',
+            btn('layout', icon('settings'), '', 'iconbtn layout-btn'),
+          ) +
+          btn('tab', 'План недели ' + icon('arrow'), 'board', 'plan-link')) +
       (s.practice?.some((v) => v.kind === 'review' && v.date <= c.date)
         ? btn(
             'review-due',
@@ -245,7 +278,7 @@ export function studio(ctx) {
           )
         : '') +
       '<div class="widgets">' +
-      s.layout
+      order
         .filter(
           (k) =>
             !s.hidden.includes(k) &&
