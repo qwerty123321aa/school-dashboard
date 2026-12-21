@@ -1,5 +1,5 @@
 const prefix = 'school-dash-' + self.registration.scope + '-',
-  cache = prefix + '3.9.0';
+  cache = prefix + '3.9.1';
 const files = [
   './',
   './index.html',
@@ -24,9 +24,11 @@ const files = [
   './js/calendar.js',
   './js/storage.js',
   './manifest.webmanifest',
-  './icons/192.png',
-  './icons/512.png',
-  './icons/maskable.png',
+  './icons/light-32.png',
+  './icons/light-180.png',
+  './icons/light-192.png',
+  './icons/light-512.png',
+  './icons/light-maskable.png',
 ];
 files.push(
   './js/subject-icons.js',
@@ -91,7 +93,7 @@ async function activate() {
   const active = await caches.open(cache);
   for (const key of await caches.keys()) {
     if (!key.startsWith(prefix) || key === cache) continue;
-    // The optional OCR distribution has the same assets in 3.0–3.8. Retain its offline downloads.
+    // The optional OCR distribution has the same assets in 3.0–3.9. Retain its offline downloads.
     if (
       key === prefix + '3.0.0' ||
       key === prefix + '3.1.0' ||
@@ -101,7 +103,8 @@ async function activate() {
       key === prefix + '3.5.0' ||
       key === prefix + '3.6.0' ||
       key === prefix + '3.7.0' ||
-      key === prefix + '3.8.0'
+      key === prefix + '3.8.0' ||
+      key === prefix + '3.9.0'
     ) {
       const previous = await caches.open(key);
       for (const req of await previous.keys()) {

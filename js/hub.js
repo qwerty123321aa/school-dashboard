@@ -117,12 +117,13 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.9</p>' +
+      '<div class="about"><img src="./icons/light-192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.9.1</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          ['3.9.1', 'Светлая иконка приложения для iPhone, Android и браузера.'],
           ['3.9', 'Конструктор из блоков, распознавание ячеек, плавное пламя и навигация жестом.'],
           [
             '3.8',

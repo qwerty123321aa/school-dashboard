@@ -550,7 +550,7 @@ function render() {
             ? planner(true, c)
             : features.view(page);
   app.innerHTML =
-    '<header class="mast"><span class="brand"><img src="./icons/192.png" width="30" height="30" alt="">School Dashboard</span><div class="mast-end"><span class="clock" id="clock">' +
+    '<header class="mast"><span class="brand"><img src="./icons/light-192.png" width="30" height="30" alt="">School Dashboard</span><div class="mast-end"><span class="clock" id="clock">' +
     c.time +
     '</span>' +
     btn('quick', icon('plus'), '', 'iconbtn') +
@@ -690,7 +690,7 @@ function tick(notify = true) {
       .then((r) =>
         r?.showNotification(s.active?.name || labels[s.kind], {
           body: s.next ? 'Далее: ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
-          icon: './icons/192.png',
+          icon: './icons/light-192.png',
           tag: 'school-bell',
         }),
       )
@@ -1308,7 +1308,7 @@ async function notify(title) {
   toast(title);
   if (window.Notification?.permission === 'granted' && data.reminders) {
     const r = await navigator.serviceWorker?.getRegistration();
-    await r?.showNotification(title, { icon: './icons/192.png' }).catch(() => {});
+    await r?.showNotification(title, { icon: './icons/light-192.png' }).catch(() => {});
   }
 }
 const context = {
