@@ -51,7 +51,7 @@ export function atelier(c) {
         combo('clock', 'Тип таймера', ['По дизайну', ...clocks.slice(0, -1)]) +
         btn('wallpaper', 'Фон и прозрачность', '', 'wall-open') +
         '<div class="grid2 sd-selects">' +
-        combo('view', 'Планировщик', views) +
+        combo('view', 'Ежедневник', views) +
         combo('icons', 'Значки', icons) +
         '</div>' +
         combo('motion', 'Движение', motions) +

@@ -1,3 +1,6 @@
+import { energy, paintEnergy } from './energy.js';
+import { subjectHeader, examArt, quickChecks, completeExam, motif, kinds } from './exam-board.js';
+import { journal, quickEvent, journalNote } from './journal.js';
 import { designDashboard } from './faces.js';
 import { asLand } from './land.js';
 import { tomorrow } from './calendar.js';
@@ -44,7 +47,7 @@ const pages = {
   settings: 'Настройки',
   search: 'Поиск',
   bells: 'Звонки',
-  events: 'Планировщик',
+  events: 'Ежедневник',
 };
 const glyph = {
   grade: 'grade',
@@ -365,23 +368,45 @@ export function studio(ctx) {
         '<div class="exam-grid">' +
         data()
           .exam.map((v, i) => {
-            const p = progress(schoolTasks(records(), v.name));
-            return btn(
-              'exam-sub',
-              subjectBadge(v.name, data()) +
-                '<strong>' +
-                esc(v.name) +
-                '</strong><small>' +
-                showCount(v.date) +
-                '<br>' +
-                (p.total ? 'Выполнено ' + p.done + ' из ' + p.total : 'Пока нет заданий') +
-                '</small><span style="--a:' +
-                v.color +
-                '">' +
-                meter(p.pct) +
-                '</span>',
-              i,
-              'course',
+            const list = schoolTasks(records(), v.name),
+              p = progress(list),
+              hw = list.filter((r) => r.kind === kinds[0]),
+              next = sort(hw.filter((r) => !r.done))[0];
+            const [, shade, tint] = motif(v.name);
+            return (
+              '<article class="exam-mini" style="--shade:' +
+              shade +
+              ';--tint-art:' +
+              tint +
+              '">' +
+              btn(
+                'exam-sub',
+                '<span class="mini-banner">' +
+                  examArt(v.name) +
+                  '<strong>' +
+                  esc(v.name) +
+                  '</strong></span>' +
+                  '<span class="mini-details"><small>' +
+                  showCount(v.date) +
+                  '</small><small>' +
+                  (p.total ? 'Готово ' + p.done + ' из ' + p.total : 'Пока нет заданий') +
+                  '</small>' +
+                  meter(p.pct) +
+                  '</span>',
+                i,
+                'exam-open',
+              ) +
+              btn(
+                'exam-plus',
+                '<span>' +
+                  (next ? '✓ ' + esc(next.title) : '＋ ДЗ по вебинару') +
+                  '</span><b>' +
+                  hw.filter((r) => r.done).length +
+                  '</b>',
+                i + '|0',
+                'mini-check',
+              ) +
+              '</article>'
             );
           })
           .join('') +
@@ -411,7 +436,8 @@ export function studio(ctx) {
       }));
     return (
       btn('exam-back', '‹ Все предметы', '', 'textbtn') +
-      heading(s, cfg.source || cfg.mode, btn('exam-config', icon('settings'), '', 'iconbtn')) +
+      subjectHeader(cfg) +
+      quickChecks(list, i) +
       '<div class="numbers">' +
       stat('Выполнено', p.done + '/' + p.total) +
       stat('По плану', p.pct === null ? '—' : p.pct + '%') +
@@ -428,16 +454,21 @@ export function studio(ctx) {
         ),
       ) +
       section(
-        'Работа по предмету',
-        '<div class="numbers">' +
-          ['Вебинар', 'Домашнее задание', 'Практика']
-            .map((kind, j) => {
-              const q = progress(list.filter((r) => r.kind === kind));
-              return stat(['Просмотрено', 'Домашние', 'Практика'][j], q.done + '/' + q.total);
-            })
-            .join('') +
-          '</div>' +
-          rows(sort(list), 'Добавьте вебинар, домашнее задание или практику.'),
+        'Задания',
+        rows(sort(list.filter((r) => !r.done)), 'Открытых заданий нет.') +
+          (p.done
+            ? '<details class="exam-log"><summary>Выполнено · ' +
+              p.done +
+              '</summary>' +
+              rows(
+                list
+                  .filter((r) => r.done)
+                  .reverse()
+                  .sort((a, b) => b.finished.localeCompare(a.finished)),
+                '',
+              ) +
+              '</details>'
+            : ''),
         addBtn('task'),
       ) +
       section(
@@ -522,30 +553,7 @@ export function studio(ctx) {
       : empty('В расписании и плане свободно.');
   }
   function events() {
-    const d = ctx.date(),
-      start = monday(d);
-    return (
-      heading('Планировщик', 'Уроки и личные события', addBtn('event')) +
-      '<div class="quick">' +
-      btn('tab', 'План недели', 'board') +
-      btn('tab', 'Перенос на шкале', 'drag') +
-      '</div>' +
-      tabs(
-        'plan-view',
-        [
-          ['День', 'День'],
-          ['Неделя', 'Неделя'],
-        ],
-        planView,
-      ) +
-      dateInput() +
-      (planView === 'День'
-        ? section(dateText(d), timeline(d))
-        : Array.from({ length: 7 }, (_, i) => {
-            const day = add(start, i);
-            return section(days[weekday(day)] + ' · ' + dateText(day), timeline(day));
-          }).join(''))
-    );
+    return journal(ctx, planView);
   }
   function calendar(legacy) {
     const d = ctx.date(),
@@ -567,7 +575,7 @@ export function studio(ctx) {
     const shortcuts =
       '<div class="quick">' +
       btn('tab', icon('bell') + ' Звонки', 'bells') +
-      btn('tab', icon('week') + ' Планировщик', 'events') +
+      btn('tab', icon('week') + ' Ежедневник', 'events') +
       btn('history', 'История') +
       btn('imports', 'Импорты') +
       '</div>';
@@ -693,13 +701,8 @@ export function studio(ctx) {
     return (
       heading('Концентрация', 'Pomodoro') +
       panel(
-        '<div class="focus-orbit">' +
-          icon('focus') +
-          '<strong id="focus-clock">' +
-          (t ? '…' : '25:00') +
-          '</strong><small>' +
-          (t ? (t.mode === 'focus' ? 'Фокус' : 'Перерыв') : 'Готов к началу') +
-          '</small></div><div class="quick">' +
+        energy(data(), t) +
+          '<div class="quick energy-actions">' +
           (t?.taskId
             ? btn('task-pause', 'Пауза с заметкой') +
               '<strong>' +
@@ -862,13 +865,18 @@ export function studio(ctx) {
   function tick() {
     const t = data().timer;
     if (t) {
-      const left = Math.max(0, Math.ceil((t.start + t.minutes * 60000 - Date.now()) / 1000)),
-        el = document.querySelector('#focus-clock');
-      if (el) el.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      const left = Math.max(0, Math.ceil((t.start + t.minutes * 60000 - Date.now()) / 1000));
+      paintEnergy(t);
       if (!left && !finishing && !ctx.busy()) {
         finishing = true;
         stopFocus(t.start)
-          .then(() => ctx.notify('Интервал Pomodoro завершён'))
+          .then(() =>
+            ctx.notify(
+              t.mode === 'focus'
+                ? (t.minutes >= 10 ? '🔥 ' : '') + t.minutes + ' мин концентрации! Пора отдохнуть.'
+                : 'Перерыв окончен. Можно продолжать!',
+            ),
+          )
           .catch(ctx.error)
           .finally(() => (finishing = false));
       }
@@ -896,6 +904,7 @@ export function studio(ctx) {
             ege: true,
             kind: x === 'event' ? 'Подготовка к экзамену' : 'Домашнее задание',
           };
+        if (ctx.page() === 'events' && x === 'event') p.kind = 'Личное';
         if (ctx.page() === 'home' || ctx.page() === 'exam') p.date = today();
         editor(ctx, x, '', p);
         break;
@@ -943,6 +952,38 @@ export function studio(ctx) {
       case 'notes-filter':
         notesFilter = x;
         ctx.render();
+        break;
+      case 'exam-plus': {
+        if (ctx.busy()) return true;
+        const [index, kind] = x.split('|').map(Number);
+        let title;
+        await ctx.undoable(
+          (n) => {
+            title = completeExam(n, index, kind);
+          },
+          'Отметка · ' + subjects[index],
+          () => '✓ ' + title.slice(0, 42) + ' · +1',
+        );
+        break;
+      }
+      case 'journal-add':
+        quickEvent(ctx, x);
+        break;
+      case 'journal-check':
+        await ctx.update((n) => {
+          const e = n.records.find((v) => v.type === 'event' && v.id === x);
+          e.done = !e.done;
+        }, 'Отметка в ежедневнике');
+        break;
+      case 'journal-note':
+        journalNote(ctx);
+        break;
+      case 'journal-step':
+        ctx.setDate(add(ctx.date(), +x));
+        break;
+      case 'journal-day':
+        planView = 'День';
+        ctx.setDate(x);
         break;
       case 'exam-sub':
         examIndex = Number(x);

@@ -1,3 +1,6 @@
+import { exchange, bindLessons, dayEditor } from './day-edit.js';
+import { avatar, identity, editPhoto } from './portrait.js';
+import { paintEnergy } from './energy.js';
 import { paintTime } from './faces.js';
 import { template, even, setZone, ZONE } from './calendar.js';
 import { subjects } from './model.js';
@@ -47,12 +50,30 @@ let page = 'home',
 const app = $('#app'),
   nav = $('#nav'),
   sheet = $('#sheet');
-function toast(msg) {
+let revertLatest;
+async function undoable(fn, title, message) {
+  const before = data;
+  await update(fn, title);
+  const after = data;
+  revertLatest = () => {
+    if (data !== after) throw Error('Данные уже изменились.');
+    return update((n) => {
+      for (const key of ['records', 'week', 'second', 'overrides'])
+        if (before[key] !== undefined) n[key] = before[key];
+    }, 'Отмена · ' + title);
+  };
+  toast(message(), 6500);
+  $('#toast').insertAdjacentHTML('beforeend', btn('undo-latest', 'Отменить'));
+}
+function toast(msg, delay = 3400) {
   const el = $('#toast');
   el.textContent = msg;
   el.style.display = 'block';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.style.display = ''), 3400);
+  toastTimer = setTimeout(() => {
+    el.style.display = '';
+    revertLatest = null;
+  }, delay);
 }
 function scheduleHistory(old, n) {
   const changes = [];
@@ -407,6 +428,10 @@ function planner(isBells, c, tools = '') {
     })
     .join('');
   const override = isBells ? data.specialBells[chosen] : data.overrides[chosen];
+  const customized =
+    !weekly &&
+    !isBells &&
+    (data.specialBells[chosen] || data.dayMode?.[chosen] || Object.hasOwn(data.morningDates, chosen));
   return (
     heading(
       title,
@@ -419,6 +444,11 @@ function planner(isBells, c, tools = '') {
     '</h2><small>' +
     (weekly ? 'Шаблон недели' : dateTitle(chosen)) +
     '</small></div>' +
+    (!isBells
+      ? '<div class="day-hint">' +
+        btn('day-editor', 'Изменить день') +
+        '<small>Зажмите урок и перетащите на другую строку</small></div>'
+      : '') +
     (notice ? '<p class="hint">' + notice + '</p>' : '') +
     '<div class="list">' +
     (morning
@@ -435,7 +465,10 @@ function planner(isBells, c, tools = '') {
     (isBells ? btn('bell-template', 'Шаблон звонков') + btn('photo', 'Импорт звонков', '6') : '') +
     btn('edit-bells', isBells ? 'Изменить звонки' : 'Настроить интервалы') +
     (!weekly ? btn('day-mode', 'Тип дня') : '') +
-    (!weekly && override ? btn('revert', 'Вернуть шаблон недели') : '') +
+    (!weekly && override
+      ? btn('revert', isBells ? 'Вернуть обычные звонки' : 'Вернуть предметы по шаблону')
+      : '') +
+    (customized ? btn('revert-day', 'Вернуть весь день по шаблону') : '') +
     '</div>'
   );
 }
@@ -444,6 +477,7 @@ function settings() {
     '<section class="land-block"><h2>' + name + '</h2><div class="land-options">' + body + '</div></section>';
   return (
     heading('Настройки', 'School Dashboard') +
+    identity(data, profileName()) +
     '<section class="land-block"><h2>Оформление</h2>' +
     themes(variant(data), true) +
     '<div class="land-options">' +
@@ -504,10 +538,11 @@ function render() {
     '<button type="button" class="avatar" data-act="profiles" aria-label="Профили: ' +
     esc(profileName()) +
     '">' +
-    esc(profileName().slice(0, 1).toUpperCase()) +
+    avatar(data, profileName()) +
     '</button>' +
     '</div></header>' +
     screen;
+  if (page === 'focus') paintEnergy(data.timer);
   const header = app.querySelector(':scope > .screenhead');
   if (header && !(page === 'exam' && app.querySelector('[data-act=exam-back]'))) {
     header.insertAdjacentHTML('beforeend', sticker(page));
@@ -661,7 +696,9 @@ function edit(i) {
   const item = currentLessons()[i],
     subjects = [
       ...new Set(
-        [...data.week.flat(), ...Object.values(data.overrides).flat()].filter(Boolean).map((v) => v.name),
+        [...data.week.flat(), ...(data.second?.week.flat() || []), ...Object.values(data.overrides).flat()]
+          .filter(Boolean)
+          .map((v) => v.name),
       ),
     ].sort();
   modal(
@@ -727,11 +764,7 @@ function move(i) {
       save,
     (f) =>
       update((n) => {
-        const j = Number(f.get('slot')),
-          arr = mutableLessons(n),
-          item = arr[i];
-        putLesson(arr, i, arr[j] ?? null);
-        putLesson(arr, j, item);
+        exchange(mutableLessons(n), i, Number(f.get('slot')));
       }),
   );
 }
@@ -961,19 +994,32 @@ document.addEventListener('click', async (e) => {
       case 'morning':
         editMorning();
         break;
+      case 'portrait':
+        editPhoto(context, profileName());
+        break;
+      case 'undo-latest':
+        if (revertLatest) {
+          await revertLatest();
+          revertLatest = null;
+        }
+        break;
+      case 'day-editor':
+        dayEditor(context, chosen, weekly());
+        break;
       case 'profiles':
         modal(
           'Профили на устройстве',
-          roster()
-            .map((v) =>
-              btn(
-                'switch-profile',
-                '<span>' + esc(v.name) + '</span>' + (v.id === profile ? ' ✓' : ' →'),
-                v.id,
-                'entry',
-              ),
-            )
-            .join('') +
+          identity(data, profileName()) +
+            roster()
+              .map((v) =>
+                btn(
+                  'switch-profile',
+                  '<span>' + esc(v.name) + '</span>' + (v.id === profile ? ' ✓' : ' →'),
+                  v.id,
+                  'entry',
+                ),
+              )
+              .join('') +
             '<div class="quick">' +
             btn('new-profile', 'Создать профиль') +
             btn('rename-profile', 'Моё имя') +
@@ -1085,6 +1131,20 @@ document.addEventListener('click', async (e) => {
       case 'less-bell':
         $('#intervals').lastElementChild?.remove();
         break;
+      case 'revert-day': {
+        const d = chosen;
+        confirmAction(
+          'Вернуть весь день по шаблону?',
+          dateTitle(d) +
+            ' снова будет использовать обычные уроки, звонки, нулевое занятие и тип дня. Задачи и личные дела сохранятся.',
+          () =>
+            update((n) => {
+              for (const map of [n.specialBells, n.overrides, n.morningDates, n.dayMode])
+                if (map) delete map[d];
+            }, 'Сброс изменений дня · ' + d),
+        );
+        break;
+      }
       case 'revert':
         confirmAction(
           'Вернуть шаблон недели?',
@@ -1210,6 +1270,7 @@ async function notify(title) {
   }
 }
 const context = {
+  undoable,
   replace,
   data: () => data,
   page: () => page,
@@ -1232,6 +1293,18 @@ const context = {
   busy: () => Boolean(pending),
 };
 const features = studio(context);
+bindLessons(
+  app,
+  (i, j) => {
+    const filled = !!currentLessons()[j];
+    return undoable(
+      (n) => exchange(mutableLessons(n), i, j),
+      'Перенос урока',
+      () => (filled ? 'Уроки поменялись местами' : 'Урок перенесён'),
+    );
+  },
+  error,
+);
 function editMorning() {
   const w = wday(),
     m = weekly()

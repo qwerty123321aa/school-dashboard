@@ -64,6 +64,12 @@ export function migrate(value = initial()) {
 export function validate(s) {
   check(s?.version === 2);
   check(validWallpaper(s.wallpaper));
+  check(
+    s.portrait === undefined ||
+      (typeof s.portrait === 'string' &&
+        s.portrait.length <= 350000 &&
+        /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(s.portrait)),
+  );
   check(s.customOrder === undefined || typeof s.customOrder === 'boolean');
   validateSchedule({
     ...s,
@@ -212,6 +218,7 @@ export function validate(s) {
             return typeof r.done === 'boolean';
           case 'event':
             return (
+              (r.done === undefined || typeof r.done === 'boolean') &&
               planKinds.includes(r.kind) &&
               priorities.includes(r.priority) &&
               clockTime(r.start) &&

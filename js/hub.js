@@ -12,7 +12,7 @@ import { alerts, bulk, propose, natural } from './insights.js';
 import { backups, restore } from './database.js';
 
 const links = {
-  events: ['Планировщик', 'week'],
+  events: ['Ежедневник', 'week'],
   board: ['План недели', 'tasks'],
   grade: ['Дневник', 'grade'],
   stats: ['Аналитика', 'stats'],
@@ -111,12 +111,16 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.4 · ЕГЭLAND</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.5 · ЕГЭLAND</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          [
+            '3.5',
+            'Редактор дня, обмен уроков, быстрые отметки по экзаменам, фото профиля, ежедневник и огненный таймер.',
+          ],
           [
             '3.4',
             'Светлый и тёмный ЕГЭLAND во всех разделах. Меняйте тему прямо в настройках. Фон и таймер по-прежнему можно выбрать отдельно.',
