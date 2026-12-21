@@ -111,12 +111,16 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.3 · Новый дизайн карточек</p>' +
+      '<div class="about"><img src="./icons/192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.4 · ЕГЭLAND</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          [
+            '3.4',
+            'Светлый и тёмный ЕГЭLAND во всех разделах. Меняйте тему прямо в настройках. Фон и таймер по-прежнему можно выбрать отдельно.',
+          ],
           [
             '3.3',
             'Новый дизайн карточек «ЕГЭLAND» с лаймовыми акцентами. В режиме «По дизайну» таймер показывает крупные цифры.',

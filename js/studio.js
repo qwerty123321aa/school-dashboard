@@ -1,4 +1,5 @@
-import { faceOf, clockOf, designDashboard, timerMarkup } from './faces.js';
+import { designDashboard } from './faces.js';
+import { asLand } from './land.js';
 import { tomorrow } from './calendar.js';
 import { epoch } from './calendar.js';
 import { details, configure as examSettings } from './exams.js';
@@ -144,7 +145,7 @@ export function studio(ctx) {
     '<input aria-label="Дата просмотра" type="date" id="date" value="' + ctx.date() + '">';
   // Keep the user's ordering. In the unmodified legacy template the lesson was fifth.
   function displayOrder(s) {
-    if (!faceOf(s.look) || s.customOrder || s.layout.join() !== Object.keys(cards).join()) return s.layout;
+    if (s.customOrder || s.layout.join() !== Object.keys(cards).join()) return s.layout;
     return ['lesson', 'progress', ...s.layout.filter((k) => k !== 'lesson' && k !== 'progress')];
   }
   function layout() {
@@ -187,16 +188,6 @@ export function studio(ctx) {
     const hero = d.querySelector('.hero'),
       list = d.querySelector('.list'),
       day = d.querySelector('.card');
-    const face = faceOf(s.look);
-    if (!face && clockOf(s.look) >= 3 && state.until !== null) {
-      hero.querySelector('.dial').outerHTML = timerMarkup(
-        clockOf(s.look),
-        state.active ? 'До звонка' : state.kind === 'break' ? 'До конца перемены' : 'До начала',
-        state.active?.start || state.previous?.end,
-        state.active?.end || state.next?.start,
-      );
-      hero.classList.add('sd-custom-clock');
-    }
     const homeCards = {
       ...widgets(s, c),
       lesson: hero.outerHTML,
@@ -245,30 +236,27 @@ export function studio(ctx) {
       ),
     };
     const order = displayOrder(s);
-    if (face) designDashboard(s, c, state, homeCards, state.next ? null : tomorrow(s, c.date), order);
+    designDashboard(
+      { ...s, look: asLand(s.look) },
+      c,
+      state,
+      homeCards,
+      state.next ? null : tomorrow(s, c.date),
+      order,
+    );
     const hour = Number(c.time.slice(0, 2)),
       greet =
         hour < 6 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
     return (
-      (face
-        ? '<div class="sd-top"><div class="sd-date">' +
-          esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
-          '</div>' +
-          btn('layout', icon('settings'), '', 'iconbtn layout-btn') +
-          '<span>' +
-          esc(greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName())) +
-          '</span>' +
-          btn('tab', 'План недели ' + icon('arrow'), 'board', 'sd-all') +
-          '</div>'
-        : '<div class="dateline">' +
-          esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
-          '</div>' +
-          heading(
-            greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName()),
-            '',
-            btn('layout', icon('settings'), '', 'iconbtn layout-btn'),
-          ) +
-          btn('tab', 'План недели ' + icon('arrow'), 'board', 'plan-link')) +
+      '<div class="sd-top"><div class="sd-date">' +
+      esc(label(c.date, { weekday: 'long', day: 'numeric', month: 'long' })) +
+      '</div>' +
+      btn('layout', icon('settings'), '', 'iconbtn layout-btn') +
+      '<span>' +
+      esc(greet + (profileName() === 'Мой профиль' ? '' : ', ' + profileName())) +
+      '</span>' +
+      btn('tab', 'План недели ' + icon('arrow'), 'board', 'sd-all') +
+      '</div>' +
       (s.practice?.some((v) => v.kind === 'review' && v.date <= c.date)
         ? btn(
             'review-due',
@@ -327,14 +315,15 @@ export function studio(ctx) {
         ),
     );
     const top =
-      heading('Задачи', 'Сроки и планирование', addBtn('task')) +
-      '<div class="quick">' +
+      heading('Задачи', 'Открыто · ' + all.filter((r) => !r.done).length, addBtn('task')) +
+      '<div class="quick task-quick">' +
       btn('natural', 'Быстрый ввод') +
       btn('bulk', 'Выбрать') +
+      btn('tab', 'План недели', 'board') +
+      '</div><details class="task-plans"><summary>Распланировать задачи</summary><div class="quick">' +
       btn('propose', 'На завтра', '1') +
       btn('propose', 'На неделю', '7') +
-      '</div>' +
-      btn('tab', 'Мой план недели', 'board', 'plan-link') +
+      '</div></details>' +
       tabs('task-view', ts, taskView) +
       searchBox();
     if (taskView === 'Доска') return top + board(all.filter(searchMatches));
@@ -354,7 +343,18 @@ export function studio(ctx) {
               'На выбранную дату заданий нет.',
             ),
           )
-        : rows(filtered, 'По этим условиям заданий нет.'))
+        : rows(
+            filtered,
+            query
+              ? 'Попробуйте другой запрос.'
+              : {
+                  Открытые: 'Открытых задач пока нет.',
+                  Архив: 'Здесь появятся выполненные задания.',
+                  Просрочено: 'Просроченных заданий нет.',
+                  Сегодня: 'На сегодня заданий нет.',
+                  Завтра: 'На завтра заданий нет.',
+                }[taskFilter],
+          ))
     );
   }
   function exam() {
@@ -373,11 +373,9 @@ export function studio(ctx) {
                 esc(v.name) +
                 '</strong><small>' +
                 showCount(v.date) +
-                ' · ' +
-                p.done +
-                ' / ' +
-                p.total +
-                ' выполнено</small><span style="--a:' +
+                '<br>' +
+                (p.total ? 'Выполнено ' + p.done + ' из ' + p.total : 'Пока нет заданий') +
+                '</small><span style="--a:' +
                 v.color +
                 '">' +
                 meter(p.pct) +
@@ -562,7 +560,7 @@ export function studio(ctx) {
       );
     const importTools =
       '<div class="quick">' +
-      btn('photo', 'Импорт расписания') +
+      btn('photo', icon('plus') + 'Импорт') +
       btn('setup-manual', 'Вручную') +
       btn('share', 'Поделиться') +
       '</div>';
@@ -573,10 +571,7 @@ export function studio(ctx) {
       btn('history', 'История') +
       btn('imports', 'Импорты') +
       '</div>';
-    if (calendarView === 'week')
-      return (
-        legacy.replace('<h1>Расписание</h1>', '<h1>Расписание</h1>' + switcher + importTools) + shortcuts
-      );
+    if (calendarView === 'week') return legacy(switcher + importTools) + shortcuts;
     if (calendarView === 'line')
       return (
         heading('Расписание') +

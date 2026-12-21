@@ -1,5 +1,6 @@
 import { field, select, esc, btn, save, empty, icon } from './ui.js';
 import { profileName, setName } from './profiles.js';
+import { themes, variant } from './land.js';
 import { levels, toggleCycle } from './schema.js';
 import { cards } from './model.js';
 import { examFields, bindExam, choose } from './exams.js';
@@ -7,14 +8,6 @@ import { hhmm } from './planning.js';
 import { minute, short, template } from './calendar.js';
 
 const names = ['Профиль', 'Расписание', 'Звонки', 'Экзамены', 'Внешний вид', 'Сегодня'];
-const themes = {
-  dark: 'AMOLED Premium',
-  midnight: 'Midnight',
-  light: 'Light',
-  material: 'Material',
-  glass: 'Glass',
-  custom: 'Custom',
-};
 const check = (name, title, active, value = 'yes') =>
   '<label class="check"><input type="checkbox" name="' +
   name +
@@ -132,16 +125,7 @@ export function onboarding(c) {
             'Интервалов · ' + s.bells.flat().length + '. Времена для разных дней редактируются отдельно.',
           ),
         examFields(s),
-        '<div class="sample"><span>Сегодня</span><strong>Мой учебный день</strong><progress value=".55"></progress></div><label>Тема<select name="theme">' +
-          Object.entries(themes)
-            .map(
-              ([v, t]) =>
-                '<option value="' + v + '" ' + (v === s.theme ? 'selected' : '') + '>' + t + '</option>',
-            )
-            .join('') +
-          '</select></label>' +
-          field('accent', 'Акцент', 'color', s.accent) +
-          check('compact', 'Компактный вид', s.compact),
+        themes(variant(s)) + check('compact', 'Компактный вид', s.compact),
         select(
           'first',
           'Сверху',
@@ -182,7 +166,6 @@ export function onboarding(c) {
           if (step === 3) choose(n, f);
           if (step === 4) {
             n.theme = f.get('theme');
-            n.accent = f.get('accent');
             n.compact = f.has('compact');
           }
           if (step === 5) {
@@ -205,15 +188,6 @@ export function onboarding(c) {
         weekPref = form.elements.week.value;
       };
     if (step === 3) bindExam(form);
-    if (step === 4) {
-      form.oninput = () => {
-        const el = form.querySelector('.sample');
-        el.style.setProperty('--swatch', form.elements.accent.value);
-        el.dataset.theme = form.elements.theme.value;
-        el.style.padding = form.elements.compact.checked ? '12px' : '24px';
-      };
-      form.oninput();
-    }
     form.querySelector('[data-act=prev-setup]')?.addEventListener('click', () => {
       step--;
       draw();

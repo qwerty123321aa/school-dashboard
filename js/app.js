@@ -4,7 +4,8 @@ import { subjects } from './model.js';
 import { blank } from './schema.js';
 import { onboarding } from './setup.js';
 import { extraAction } from './hub.js';
-import { select } from './ui.js';
+import { select, heading } from './ui.js';
+import { variant, variants, themes, preference, sticker } from './land.js';
 import { roster, profile, profileName, switchProfile, setName, createProfile } from './profiles.js';
 import { applyWallpaper } from './wallpaper.js';
 import { atelier, applyLook } from './atelier.js';
@@ -126,23 +127,11 @@ function theme() {
   }
   subjects.splice(0, subjects.length, ...data.exam.map((x) => x.name));
   applyLook(data);
-  const palette = applyWallpaper(data.wallpaper, data.theme);
-  const light =
-    palette === 'material' ||
-    palette === 'light' ||
-    (palette === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+  const palette = variant(data);
+  const light = palette === 'light';
+  const { bg, card, ink, accent, on } = variants[palette];
+  applyWallpaper(data.wallpaper, palette);
   document.documentElement.dataset.theme = palette;
-  const midnight = palette === 'midnight',
-    glass = palette === 'glass';
-  const custom = palette === 'custom',
-    bg = custom ? data.background : light ? '#eff2f5' : midnight ? '#0b1021' : glass ? '#151323' : '#000000',
-    ink = custom ? data.ink : light ? '#14181c' : '#f4f6fa',
-    card = custom ? data.surface : light ? '#ffffff' : midnight ? '#171d32' : glass ? '#272436' : '#141715';
-  const lum = (c) =>
-    [1, 3, 5]
-      .map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
-      .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
-      .reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0);
   const r = document.documentElement;
   r.style.fontSize = data.scale + '%';
   r.style.setProperty(
@@ -150,23 +139,21 @@ function theme() {
     data.font === 'Manrope' ? 'Manrope,system-ui' : data.font === 'Georgia' ? 'Georgia,serif' : 'system-ui',
   );
   r.dataset.page = page;
-  r.toggleAttribute('data-bright', lum(bg) > 0.4);
+  r.toggleAttribute('data-bright', light);
+  r.toggleAttribute('data-large', data.scale > 110);
   r.toggleAttribute('data-faint', data.wallpaper?.transparency > 52);
   for (const [k, v] of Object.entries({
-    '--fg-a':
-      lum(card) > 0.45 && lum(data.accent) > 0.25
-        ? 'color-mix(in srgb,' + data.accent + ' 43%,#101820)'
-        : data.accent,
+    '--fg-a': accent,
     '--bg': bg,
     '--card': card,
     '--ink': ink,
-    '--a': data.accent,
-    '--on-a': lum(data.accent) > 0.18 ? '#000' : '#fff',
-    '--r': data.round + 'px',
+    '--a': accent,
+    '--on-a': on,
+    '--r': '22px',
     '--pad': data.compact ? '11px' : '18px',
   }))
     r.style.setProperty(k, v);
-  r.style.colorScheme = lum(bg) > 0.4 ? 'light' : 'dark';
+  r.style.colorScheme = light ? 'light' : 'dark';
   document.querySelector('meta[name=theme-color]').content = bg;
 }
 function modal(title, body, handler) {
@@ -358,7 +345,7 @@ function dayControls() {
     '</div>'
   );
 }
-function planner(isBells, c) {
+function planner(isBells, c, tools = '') {
   const w = weekday(chosen),
     weekly = scope === 'week',
     slots = weekly ? template(data, chosen).bells[w] : bells(data, chosen),
@@ -421,13 +408,11 @@ function planner(isBells, c) {
     .join('');
   const override = isBells ? data.specialBells[chosen] : data.overrides[chosen];
   return (
-    '<span class="eyebrow">' +
-    data.shift +
-    ' смена' +
-    (data.alternate ? (even(chosen) ? ' · чётная' : ' · нечётная') : '') +
-    '</span><h1>' +
-    title +
-    '</h1>' +
+    heading(
+      title,
+      data.shift + ' смена' + (data.alternate ? (even(chosen) ? ' · чётная' : ' · нечётная') : ''),
+    ) +
+    tools +
     dayControls() +
     '<div class="sectionhead"><h2>' +
     days[w] +
@@ -455,44 +440,56 @@ function planner(isBells, c) {
   );
 }
 function settings() {
+  const block = (name, body) =>
+    '<section class="land-block"><h2>' + name + '</h2><div class="land-options">' + body + '</div></section>';
   return (
-    '<span class="eyebrow">School Dashboard</span><h1>Настройки</h1><div class="stack">' +
-    btn('school', 'Профиль и учёба') +
-    btn('exam-select', 'Экзамены · ' + data.mode) +
-    btn('sections', 'Видимые разделы') +
-    btn('layout', 'Виджеты') +
-    btn('tab', 'Инструменты', 'tools') +
-    '</div><div class="card"><h2>Оформление</h2><p class="hint">Тема, палитра и вид карточек</p>' +
-    btn('atelier', 'Студия оформления') +
-    btn('design', 'Тема и цвета') +
-    '</div><div class="card"><h2>Учебный календарь</h2><div class="group">' +
-    btn('tab', 'Редактор уроков', 'week') +
-    btn('calendar', 'Каникулы и выходные') +
-    btn('alerts', 'Уведомления о звонках · ' + (data.alerts ? 'включены' : 'выключены')) +
-    btn('reminders', 'Напоминания о делах · ' + (data.reminders ? 'включены' : 'выключены')) +
-    '</div></div><div class="card"><h2>Мои данные</h2><div class="group">' +
-    btn('export', 'Скачать резервную копию JSON') +
-    btn('import', 'Импортировать JSON') +
-    btn('backup', 'История резервных копий') +
-    btn('reset', 'Сбросить настройки и расписание', '', 'danger') +
-    '</div><input type="file" hidden id="file" accept=".json,application/json"></div><div class="card"><h2>Приложение</h2><p class="hint">' +
+    heading('Настройки', 'School Dashboard') +
+    '<section class="land-block"><h2>Оформление</h2>' +
+    themes(variant(data), true) +
+    '<div class="land-options">' +
+    preference('atelier', 'Фон, таймер и значки', 'clock') +
+    preference('design', 'Текст и управление', 'settings') +
+    '</div></section>' +
+    block(
+      'Мой профиль',
+      preference('school', 'Профиль и учёба', 'exam') +
+        preference('exam-select', 'Экзамены · ' + data.mode, 'lesson') +
+        preference('sections', 'Видимые разделы', 'more') +
+        preference('layout', 'Виджеты', 'home') +
+        preference('tab', 'Инструменты', 'settings', 'tools'),
+    ) +
+    block(
+      'Учебный календарь',
+      preference('tab', 'Редактор уроков', 'week', 'week') +
+        preference('calendar', 'Каникулы и выходные', 'week') +
+        preference('alerts', 'Звонки · ' + (data.alerts ? 'включены' : 'выключены'), 'bell') +
+        preference('reminders', 'Напоминания · ' + (data.reminders ? 'включены' : 'выключены'), 'clock'),
+    ) +
+    block(
+      'Мои данные',
+      preference('export', 'Скачать резервную копию JSON', 'notes') +
+        preference('import', 'Импортировать JSON', 'plus') +
+        preference('backup', 'История резервных копий', 'clock') +
+        preference('reset', 'Сбросить настройки и расписание', 'settings', '', true),
+    ) +
+    '<input type="file" hidden id="file" accept=".json,application/json"><div class="card"><h2>Приложение</h2><p class="hint">' +
     esc([data.level, data.group, data.zone].filter(Boolean).join(' · ')) +
     '</p><p id="offline" class="minor"></p></div>'
   );
 }
 function render() {
+  if (page === 'exam' && data.mode === 'Отключены') page = 'home';
   theme();
   const c = local(),
     s = state(data, c);
   signature = key(c, s);
-  if (page === 'exam' && data.mode === 'Отключены') page = 'home';
   const screen =
     page === 'home'
       ? features.dashboard(home(c, s), c, s)
       : page === 'settings'
         ? settings()
         : page === 'week'
-          ? features.calendar(planner(false, c))
+          ? features.calendar((tools) => planner(false, c, tools))
           : page === 'bells'
             ? planner(true, c)
             : features.view(page);
@@ -511,6 +508,10 @@ function render() {
     '</button>' +
     '</div></header>' +
     screen;
+  const header = app.querySelector(':scope > .screenhead');
+  if (header && !(page === 'exam' && app.querySelector('[data-act=exam-back]'))) {
+    header.insertAdjacentHTML('beforeend', sticker(page));
+  }
   const active = Object.hasOwn(names, page) ? page : page === 'bells' ? 'week' : 'more';
   if (!data.ready)
     app
@@ -838,42 +839,9 @@ function editBells() {
   );
 }
 function design() {
-  const opts = {
-    dark: 'AMOLED Premium',
-    midnight: 'Midnight',
-    glass: 'Glass',
-    material: 'Material',
-    light: 'Light',
-    system: 'Как на телефоне',
-    custom: 'Своя палитра',
-  };
   modal(
-    'Оформление',
-    '<label>Тема<select name="theme">' +
-      Object.entries(opts)
-        .map(
-          ([k, v]) =>
-            '<option value="' + k + '" ' + (data.theme === k ? 'selected' : '') + '>' + v + '</option>',
-        )
-        .join('') +
-      '</select></label>' +
-      ['accent', 'background', 'surface', 'ink']
-        .map(
-          (k, i) =>
-            '<label class="spread" ' +
-            (i ? 'data-custom' : '') +
-            '>' +
-            ['Акцент', 'Фон', 'Карточки', 'Текст'][i] +
-            '<input type="color" name="' +
-            k +
-            '" value="' +
-            data[k] +
-            '"></label>',
-        )
-        .join('') +
-      '<label>Скругление карточек<input type="range" name="round" min="0" max="36" value="' +
-      data.round +
-      '"></label><label class="check"><input type="checkbox" name="compact" ' +
+    'Текст и управление',
+    '<label class="check"><input type="checkbox" name="compact" ' +
       (data.compact ? 'checked' : '') +
       '>Компактные строки</label>' +
       select('font', 'Шрифт', ['Manrope', 'Системный', 'Georgia'], data.font) +
@@ -884,24 +852,12 @@ function design() {
       save,
     (f) =>
       update((n) => {
-        if (n.look) {
-          if (n.theme !== f.get('theme')) n.look.style = 'Стандарт';
-          n.look.accent = f.get('accent');
-        }
-        for (const k of ['theme', 'accent', 'background', 'surface', 'ink']) n[k] = f.get(k);
-        n.round = Number(f.get('round'));
         n.compact = f.has('compact');
         n.font = f.get('font');
         n.scale = +f.get('scale');
         n.haptic = f.has('haptic');
       }),
   );
-  customFields();
-}
-function customFields() {
-  sheet
-    .querySelectorAll('[data-custom]')
-    .forEach((l) => (l.hidden = sheet.querySelector('[name=theme]').value !== 'custom'));
 }
 function holidayField(h) {
   return (
@@ -940,13 +896,11 @@ function calendar() {
     (f) =>
       update((n) => {
         n.off = f.getAll('off').map(Number);
-        n.holidays = f
-          .getAll('from')
-          .map((from, i) => ({
-            from,
-            to: f.getAll('to')[i],
-            name: f.getAll('title')[i].trim() || 'Каникулы',
-          }));
+        n.holidays = f.getAll('from').map((from, i) => ({
+          from,
+          to: f.getAll('to')[i],
+          name: f.getAll('title')[i].trim() || 'Каникулы',
+        }));
         if (n.holidays.some((h) => h.from > h.to)) throw Error('Конец периода раньше начала.');
       }),
   );
@@ -1048,6 +1002,12 @@ document.addEventListener('click', async (e) => {
             render();
           },
         );
+        break;
+      case 'land-theme':
+        if ((x === 'dark' || x === 'light') && data.theme !== x)
+          await update((n) => {
+            n.theme = x;
+          }, 'Тема ЕГЭLAND');
         break;
       case 'atelier':
         atelier({ data: () => data, modal, update });
@@ -1213,7 +1173,6 @@ document.addEventListener('change', async (e) => {
     render();
   }
   if (e.target.id === 'subject-filter') features.input(e.target);
-  if (e.target.name === 'theme') customFields();
   if (e.target.id === 'file') {
     try {
       const file = e.target.files[0];

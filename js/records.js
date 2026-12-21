@@ -25,6 +25,29 @@ export function allSubjects(s) {
   ].sort();
 }
 export function row(r) {
+  if (r.type === 'task') {
+    const late = !r.done && r.date < local().date;
+    const meta = [r.kind, r.tags, !r.done && r.percent ? r.percent + '%' : ''].filter(Boolean).join(' · ');
+    const when = (r.done ? 'Выполнено · ' : late ? 'Просрочено · ' : '') + dateText(r.date);
+    return btn(
+      'record',
+      '<span><span class="task-meta"><b>' +
+        esc(r.subject) +
+        '</b><time>' +
+        esc(when) +
+        '</time></span>' +
+        '<strong>' +
+        esc(r.title) +
+        '</strong><small>' +
+        esc(meta) +
+        (r.priority === 'Высокий' && !r.done ? ' · Высокий приоритет' : '') +
+        '</small></span><b>' +
+        (r.done ? '✓' : '›') +
+        '</b>',
+      r.id,
+      'entry land-task' + (late ? ' late' : '') + (r.done ? ' finished' : ''),
+    );
+  }
   const secondary = [
     r.subject,
     r.type === 'event'
@@ -33,9 +56,7 @@ export function row(r) {
         ? r.category
         : r.type === 'log'
           ? fmtMin(r.minutes)
-          : r.type === 'task'
-            ? [r.kind, r.tags, !r.done && r.percent ? r.percent + '%' : ''].filter(Boolean).join(' · ')
-            : '',
+          : '',
     dateText(r.date),
   ]
     .filter(Boolean)
@@ -60,9 +81,7 @@ export function row(r) {
       esc(tag) +
       '</b>',
     r.id,
-    'entry ' +
-      (r.done ? 'finished' : '') +
-      (r.type === 'task' && !r.done && r.date < local().date ? ' late' : ''),
+    'entry ' + (r.done ? 'finished' : ''),
   );
 }
 export const rows = (list, msg) =>

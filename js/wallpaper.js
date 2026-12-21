@@ -31,13 +31,6 @@ function source(w) {
   if (w.id === 'none') return '';
   return w.id === 'custom' ? w.photo : './wallpapers/' + w.id + '.webp';
 }
-function contrast(w) {
-  if (w.id === 'none' || w.tone === 'theme') return null;
-  if (w.tone !== 'auto') return w.tone;
-  const level = w.id === 'custom' ? w.brightness : Number(w.id) > 4 ? 222 : 40;
-  return level * (1 - w.dim / 100) > 136 ? 'light' : 'dark';
-}
-
 // A URL is used for the decoded photo so the CSS tree never inherits the file contents.
 function imageURL() {
   let current = '',
@@ -63,17 +56,23 @@ function styleLayer(el, w, url) {
   el.style.setProperty('--wall-dim', url ? w.dim / 100 : 0);
   el.style.setProperty('--wall-opacity', 100 - w.transparency + '%');
 }
+// Keep text on top of photos readable without changing the selected theme.
+export function veil(w = defaults, theme) {
+  if (w.id === 'none') return 'transparent';
+  const brightness = (w.id === 'custom' ? w.brightness : Number(w.id) > 4 ? 222 : 40) * (1 - w.dim / 100);
+  return theme === 'light' && brightness < 164
+    ? '#f4effcca'
+    : theme === 'dark' && brightness > 96
+      ? '#0c0819b3'
+      : 'transparent';
+}
 export function applyWallpaper(w = defaults, theme) {
   const root = document.documentElement;
   root.toggleAttribute('data-wall', w.id !== 'none');
   root.toggleAttribute('data-translucent', w.transparency > 0);
   styleLayer(root, w, liveImage(source(w)));
-  const target = contrast(w);
-  if (!target) return theme;
-  // Retain a compatible palette and never overwrite the profile's actual theme.
-  if (target === 'light' && ['light', 'material'].includes(theme)) return theme;
-  if (target === 'dark' && ['midnight', 'glass', 'dark'].includes(theme)) return theme;
-  return target;
+  root.style.setProperty('--photo-veil', veil(w, theme));
+  return theme;
 }
 
 async function prepare(file) {
@@ -137,7 +136,6 @@ export function wallpaperPanel(c) {
             '"></label>',
         )
         .join('') +
-      '<label>Цвет текста и карточек<select name="tone"><option value="auto">По яркости фона</option><option value="theme">Как в моей теме</option><option value="dark">Светлый текст</option><option value="light">Тёмный текст</option></select></label>' +
       '<div class="tools"><button type="button" id="wall-reset">Сбросить</button><button type="button" id="wall-remove">Удалить фото</button></div>' +
       '<p class="hint">JPG, PNG или WebP до 20 МБ. Фото останется в этом профиле и его резервных копиях. В общий шаблон недели оно не попадёт.</p></div>' +
       save,
@@ -174,18 +172,9 @@ export function wallpaperPanel(c) {
       range.setAttribute('aria-valuetext', value);
       range.closest('label').querySelector('.wall-value').textContent = value;
     }
-    form.elements.tone.value = w.tone;
-    form.elements.tone.disabled = w.id === 'none';
     preview.querySelector('strong').textContent = label();
-    const original = c.data().theme;
-    const systemLight = original === 'system' && matchMedia('(prefers-color-scheme: light)').matches;
-    preview.dataset.tone =
-      contrast(w) ||
-      (original === document.documentElement.dataset.theme
-        ? 'theme'
-        : ['light', 'material'].includes(original) || systemLight
-          ? 'light'
-          : 'dark');
+    preview.dataset.tone = c.theme || document.documentElement.dataset.theme;
+    preview.style.setProperty('--photo-veil', veil(w, preview.dataset.tone));
     styleLayer(preview, w, w.id === 'custom' ? photo : source(w));
   }
   for (const b of choices)
@@ -198,10 +187,6 @@ export function wallpaperPanel(c) {
       w[k] = e.target.valueAsNumber;
       paint();
     };
-  form.elements.tone.onchange = (e) => {
-    w.tone = e.target.value;
-    paint();
-  };
   find('#wall-reset').onclick = () => {
     Object.assign(w, defaults);
     msg.textContent = '';
