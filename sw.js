@@ -1,5 +1,5 @@
 const prefix = 'school-dash-' + self.registration.scope + '-',
-  cache = prefix + '3.9.1';
+  cache = prefix + '3.9.2';
 const files = [
   './',
   './index.html',
@@ -24,11 +24,11 @@ const files = [
   './js/calendar.js',
   './js/storage.js',
   './manifest.webmanifest',
-  './icons/light-32.png',
-  './icons/light-180.png',
-  './icons/light-192.png',
-  './icons/light-512.png',
-  './icons/light-maskable.png',
+  './icons/clock-light-32.png',
+  './icons/clock-light-180.png',
+  './icons/clock-light-192.png',
+  './icons/clock-light-512.png',
+  './icons/clock-light-maskable.png',
 ];
 files.push(
   './js/subject-icons.js',
@@ -104,7 +104,8 @@ async function activate() {
       key === prefix + '3.6.0' ||
       key === prefix + '3.7.0' ||
       key === prefix + '3.8.0' ||
-      key === prefix + '3.9.0'
+      key === prefix + '3.9.0' ||
+      key === prefix + '3.9.1'
     ) {
       const previous = await caches.open(key);
       for (const req of await previous.keys()) {

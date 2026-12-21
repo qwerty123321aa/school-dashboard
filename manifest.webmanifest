@@ -10,8 +10,8 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    { "src": "./icons/light-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "./icons/light-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./icons/light-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./icons/clock-light-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/clock-light-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/clock-light-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
