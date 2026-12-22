@@ -34,7 +34,10 @@ export async function checksum(value) {
 export async function verifyProfile(p) {
   requireValid(typeof p.name === 'string' && p.name.trim() && p.name.length <= 48);
   requireValid(typeof p.id === 'string' && /^[\w-]{1,80}$/.test(p.id));
-  const meta = pairs(p.meta, (k) => typeof k === 'string' && /^(live|recovery-\d+|source-local)$/.test(k));
+  const meta = pairs(
+    p.meta,
+    (k) => typeof k === 'string' && /^(live|recovery-\d+|source-local|checkpoint-v4)$/.test(k),
+  );
   const live = meta.get('live');
   requireValid(Number.isSafeInteger(live?.rev) && live.rev >= 1);
   validate(migrate(live.data));

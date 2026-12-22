@@ -120,6 +120,9 @@ export async function collect(active, progress = () => {}) {
         { seed: local.seed, original: local.original ?? null, backup: local.backup ?? null },
       ]);
     }
+    // A verified portable copy is already a checkpoint on the destination.
+    if (!src.meta.some(([key]) => key === 'checkpoint-v4'))
+      src.meta.push(['checkpoint-v4', { at: Date.now() }]);
     profiles.push({ id, name, greeting: local.greeting, ...src });
   }
   const stale = 'Данные изменились во время копирования. Закройте другие окна и повторите.';
@@ -225,7 +228,10 @@ export function singleProfile(data, name) {
         id: 'main',
         name,
         greeting: null,
-        meta: [['live', { rev: 1, data: validate(migrate(data)) }]],
+        meta: [
+          ['live', { rev: 1, data: validate(migrate(data)) }],
+          ['checkpoint-v4', { at: Date.now() }],
+        ],
         media: [],
         copies: [],
       },

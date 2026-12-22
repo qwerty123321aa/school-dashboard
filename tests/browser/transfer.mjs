@@ -66,7 +66,27 @@ try {
   await a.locator('dialog').waitFor({ state: 'hidden' });
   await hit(a, 'land-theme', 'light');
   await a.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  // Simulate an existing 3.9 database and reopen twice. No duplicate pinned snapshots.
+  const original = await a.evaluate(async () => {
+    const db = await new Promise((r) => {
+      const q = indexedDB.open('school-dashboard.v2');
+      q.onsuccess = () => r(q.result);
+    });
+    const tx = db.transaction('meta', 'readwrite');
+    tx.objectStore('meta').delete('checkpoint-v4');
+    const live = tx.objectStore('meta').get('live');
+    await new Promise((ok, fail) => {
+      tx.oncomplete = ok;
+      tx.onabort = fail;
+    });
+    db.close();
+    return live.result.data;
+  });
   await a.context().setOffline(true);
+  for (let i = 0; i < 2; i++) {
+    await a.reload();
+    await hit(a, 'tab', 'settings');
+  }
   await hit(a, 'transfer');
   await hit(a, 'archive-new');
   await fill(a, 'password', pw);
@@ -158,6 +178,10 @@ try {
     db.close();
     return values;
   });
+  const pinned = media[0].filter((x) => x.title === 'Перед переходом на 4.0' && x.pinned);
+  assert.equal(pinned.length, 1);
+  assert.deepEqual(pinned[0].data, original);
+  console.log('PASS single 3.9 checkpoint with intact media after reopening twice and transfer');
   assert.ok(media[1].some((v) => v === data.records[0].file.payload));
   assert.ok(media[0].some((v) => v.links?.length));
   assert.ok(!JSON.stringify(media).includes('do-not-export'));

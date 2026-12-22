@@ -44,6 +44,13 @@ export async function open() {
   db.onversionchange = () => db.close();
   const row = await transaction('readwrite', async (meta, copies) => {
     const current = await request(meta.get('live'));
+    // The marker and snapshot commit together. Older builds ignore this extra meta key.
+    if (!(await request(meta.get('checkpoint-v4')))) {
+      if (current?.data?.schema === 3) {
+        copies.add({ at: Date.now(), title: 'Перед переходом на 4.0', pinned: true, data: current.data });
+      }
+      meta.add({ at: Date.now() }, 'checkpoint-v4');
+    }
     if (current) {
       if (current.data.schema === 3) {
         validate(current.data);
