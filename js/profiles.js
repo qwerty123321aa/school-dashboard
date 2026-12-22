@@ -1,11 +1,7 @@
+import { listProfiles } from './transfer/registry.js';
 const prefix = 'school.profile.',
   key = 'school.active-profile';
-export const roster = () => [
-  { id: 'main', name: localStorage.getItem(prefix + 'main') || 'Мой профиль' },
-  ...Object.keys(localStorage)
-    .filter((k) => k.startsWith(prefix) && k !== prefix + 'main')
-    .map((k) => ({ id: k.slice(prefix.length), name: localStorage.getItem(k) })),
-];
+export const roster = listProfiles;
 const wanted = sessionStorage.getItem(key) || localStorage.getItem(key) || 'main';
 export const profile = roster().some((p) => p.id === wanted) ? wanted : 'main';
 sessionStorage.setItem(key, profile);

@@ -117,12 +117,13 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/clock-light-192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>3.9.2</p>' +
+      '<div class="about"><img src="./icons/clock-light-192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>4.0 · сборка для проверки</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          ['4.0 · разработка', 'Полный зашифрованный архив и перенос в отдельные профили.'],
           ['3.9.2', 'Вернули исходные часы и адаптировали цвета для светлого фона.'],
           ['3.9.1', 'Светлая иконка приложения для iPhone, Android и браузера.'],
           ['3.9', 'Конструктор из блоков, распознавание ячеек, плавное пламя и навигация жестом.'],

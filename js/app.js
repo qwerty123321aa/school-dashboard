@@ -523,7 +523,8 @@ function settings() {
     ) +
     block(
       'Мои данные',
-      preference('export', 'Скачать резервную копию JSON', 'notes') +
+      preference('transfer', 'Перенос данных и полный архив', 'notes') +
+        preference('export', 'Скачать резервную копию JSON', 'notes') +
         preference('import', 'Импортировать JSON', 'plus') +
         preference('backup', 'История резервных копий', 'clock') +
         preference('reset', 'Очистить данные профиля', 'settings', '', true),
@@ -1013,6 +1014,12 @@ document.addEventListener('click', async (e) => {
   const { act, x } = button.dataset;
   try {
     if (data?.haptic) navigator.vibrate?.(9);
+    if (act === 'transfer') {
+      if (pending) await pending;
+      const { transferPanel } = await import('./transfer/panel.js');
+      transferPanel({ modal, sheet, active: profile, switchProfile });
+      return;
+    }
     if (act === 'resume-setup') {
       if (context.wizard) context.wizard();
       else onboarding(context);
@@ -1382,7 +1389,9 @@ async function boot() {
     app.innerHTML =
       '<h1>Восстановление данных</h1><p>Не удалось открыть локальные данные. Исходные записи сохранены.</p><p class="hint">' +
       esc(e.message) +
-      '</p><button id="raw">Скачать исходные записи 1.0</button><button id="retry">Повторить</button><label>Восстановить из файла JSON<input id="recover-file" type="file" accept=".json"></label><button id="recover-backup">Восстановить из копии 1.0</button><p id="recover-message" role="status"></p>';
+      '</p>' +
+      btn('transfer', 'Перенести данные из архива') +
+      '<button id="raw">Скачать исходные записи 1.0</button><button id="retry">Повторить</button><label>Восстановить из файла JSON<input id="recover-file" type="file" accept=".json"></label><button id="recover-backup">Восстановить из копии 1.0</button><p id="recover-message" role="status"></p>';
     $('#retry').onclick = () => location.reload();
     const recovery = async (raw) => {
       try {

@@ -151,6 +151,7 @@ export function onboarding(c) {
           'Главное на сегодня',
         ][step] +
         '</h1>' +
+        (!step ? btn('transfer', 'Перенести данные с другого устройства', '', 'smallbtn') : '') +
         forms[step] +
         '</div><footer>' +
         (step ? btn('prev-setup', 'Назад') : '') +

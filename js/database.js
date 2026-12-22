@@ -1,9 +1,10 @@
+import { databaseName, initializeStores } from './transfer/registry.js';
 import { packSnapshot, unpackSnapshot } from './snapshot-media.js';
 import { blank } from './schema.js';
 import { profile } from './profiles.js';
 import { migrate, validate, fromLegacy } from './model.js';
 let db, revision;
-const dbName = 'school-dashboard.v2' + (profile === 'main' ? '' : '.' + profile);
+const dbName = databaseName(profile);
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel(dbName) : null;
 export function listen(fn) {
   if (channel) channel.onmessage = fn;
@@ -38,15 +39,7 @@ function transaction(mode, fn) {
 }
 export async function open() {
   const r = indexedDB.open(dbName, 2);
-  r.onupgradeneeded = () => {
-    const database = r.result;
-    if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta');
-    const copies = database.objectStoreNames.contains('copies')
-      ? r.transaction.objectStore('copies')
-      : database.createObjectStore('copies', { autoIncrement: true });
-    copies.createIndex('byAsset', 'assetIds', { multiEntry: true });
-    database.createObjectStore('media');
-  };
+  r.onupgradeneeded = () => initializeStores(r);
   db = await request(r);
   db.onversionchange = () => db.close();
   const row = await transaction('readwrite', async (meta, copies) => {
@@ -67,13 +60,19 @@ export async function open() {
           ? fromLegacy()
           : validate(blank(migrate(), seed ? JSON.parse(seed) : null)),
       backup = profile === 'main' ? localStorage.getItem('school-dashboard.v1.backup') : null;
-    if (backup !== null)
-      copies.add({
-        at: Date.now(),
-        title: 'Резервная копия 1.0',
-        data: migrate(JSON.parse(backup)),
-        pinned: true,
-      });
+    if (backup !== null) {
+      try {
+        copies.add({
+          at: Date.now(),
+          title: 'Резервная копия 1.0',
+          data: migrate(JSON.parse(backup)),
+          pinned: true,
+        });
+      } catch {
+        // Preserve the damaged original without blocking first startup.
+        meta.put({ backup }, 'recovery-' + Date.now());
+      }
+    }
     if (profile === 'main' && localStorage.getItem('school-dashboard.v1') !== null)
       copies.add({ at: Date.now(), title: 'При переходе с 1.0', data, pinned: true });
     const row = { rev: 1, data };

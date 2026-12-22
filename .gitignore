@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.schoolbackup
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+.env*
+*.local
+.DS_Store
+playwright-report/
+test-results/

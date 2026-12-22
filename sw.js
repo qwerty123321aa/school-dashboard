@@ -1,8 +1,9 @@
 const prefix = 'school-dash-' + self.registration.scope + '-',
-  cache = prefix + '3.9.2';
+  cache = prefix + '4.0.0-transfer.1';
 const files = [
   './',
   './index.html',
+  ...['archive', 'registry', 'storage', 'panel'].map((name) => './js/transfer/' + name + '.js'),
   './style.css',
   './schools.css',
   './focus.css',
@@ -105,7 +106,8 @@ async function activate() {
       key === prefix + '3.7.0' ||
       key === prefix + '3.8.0' ||
       key === prefix + '3.9.0' ||
-      key === prefix + '3.9.1'
+      key === prefix + '3.9.1' ||
+      key === prefix + '3.9.2'
     ) {
       const previous = await caches.open(key);
       for (const req of await previous.keys()) {
