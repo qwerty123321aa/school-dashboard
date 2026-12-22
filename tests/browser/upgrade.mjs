@@ -1,3 +1,4 @@
+import pkg from '../../package.json' with { type: 'json' };
 import { chromium } from 'playwright';
 import { resolve, sep } from 'node:path';
 import { initial } from '../../js/calendar.js';
@@ -126,7 +127,7 @@ try {
     return row.data;
   });
   assert.deepEqual(before, after);
-  assert.ok((await q.evaluate(() => caches.keys())).some((k) => k.includes('-4.1-')));
+  assert.ok((await q.evaluate(() => caches.keys())).some((k) => k.includes('-' + pkg.version + '-')));
   await q.click('[data-act=tab][data-x=exam]');
   await q.click('.exam-mini .unfinish');
   await q.waitForSelector('.exam-mini .unfinish', { state: 'hidden' });
@@ -137,7 +138,7 @@ try {
   assert.equal(await q.locator('[name=clock]').inputValue(), 'Полоса');
   await q.click('[data-act=wallpaper]', { timeout: 5000 });
   assert.deepEqual(errors, []);
-  console.log('3.9.2 -> 4.1, original data and offline upgrade OK');
+  console.log('3.9.2 -> ' + pkg.version + ', original data and offline upgrade OK');
   server.close();
 } finally {
   await b.close();
