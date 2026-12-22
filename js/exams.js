@@ -140,15 +140,8 @@ export function configure(c, i) {
       }, 'Экзамен · ' + v.name),
   );
 }
-export function weekMinutes(s, name, date = local().date) {
-  const start = add(date, -((weekday(date) + 6) % 7));
-  return s.records.reduce(
-    (sum, r) =>
-      sum +
-      (r.type === 'log' && r.ege && r.subject === name && r.date >= start && r.date <= date ? r.minutes : 0),
-    0,
-  );
-}
+import { weekMinutes } from '../src/features/analytics/metrics.ts';
+export { weekMinutes } from '../src/features/analytics/metrics.ts';
 export function details(s, i) {
   const v = s.exam[i],
     name = v.name,

@@ -1,8 +1,9 @@
+import { attachHeader } from '../src/components/Masthead.tsx';
 import { attachNavigation } from '../src/components/Navigation.tsx';
 import { schoolArt, schoolPicker, applySchool, schools } from './schools.js';
 import { resolveScheduleMoves } from './schedule-conflicts.js';
 import { exchange, bindLessons, dayEditor } from './day-edit.js';
-import { avatar, identity, editPhoto } from './portrait.js';
+import { identity, editPhoto } from './portrait.js';
 import { paintEnergy, bindLandscape } from './energy.js';
 import { paintTime } from './faces.js';
 import { preventNewOverlaps, template, even, setZone, ZONE } from './calendar.js';
@@ -52,6 +53,7 @@ let page = 'home',
 const app = $('#app'),
   nav = $('#nav'),
   renderTabs = attachNavigation(nav),
+  renderHeader = attachHeader(),
   sheet = $('#sheet');
 let revertLatest;
 async function undoable(fn, title, message, label = 'Отменить', action = 'undo-latest') {
@@ -550,21 +552,8 @@ function render() {
           : page === 'bells'
             ? planner(true, c)
             : features.view(page);
-  app.innerHTML =
-    '<header class="mast"><span class="brand"><img src="./icons/clock-light-192.png" width="30" height="30" alt="">School Dashboard</span><div class="mast-end"><span class="clock" id="clock">' +
-    c.time +
-    '</span>' +
-    btn('quick', icon('plus'), '', 'iconbtn') +
-    btn('tab', icon('search'), 'search', 'iconbtn search-btn') +
-    btn('tab', icon('bell'), 'alerts', 'iconbtn') +
-    btn('tab', icon('settings'), 'settings', 'iconbtn') +
-    '<button type="button" class="avatar" data-act="profiles" aria-label="Профили: ' +
-    esc(profileName()) +
-    '">' +
-    avatar(data, profileName()) +
-    '</button>' +
-    '</div></header>' +
-    screen;
+  app.innerHTML = screen;
+  renderHeader(app, { time: c.time, name: profileName(), portrait: data.portrait });
   if (page !== 'focus' || !data.timer) document.documentElement.removeAttribute('data-controls');
   if (page === 'focus') paintEnergy(data.timer);
   const header = app.querySelector(':scope > .screenhead');

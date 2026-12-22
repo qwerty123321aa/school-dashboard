@@ -1,20 +1,7 @@
 import { btn } from './ui.js';
 
-export const schools = {
-  land: 'ЕГЭLAND',
-  cats: 'История и котики',
-  points: '100Б Репетитор',
-};
-const palettes = {
-  cats: {
-    light: ['#fff6e9', '#ffffff', '#203957', '#a13a08', '#ffffff', '#ffe6cc', '#ffb768'],
-    dark: ['#101f32', '#1c324b', '#fffaf2', '#ffb575', '#13243c', '#304258', '#ffb575'],
-  },
-  points: {
-    light: ['#eff3ff', '#ffffff', '#121624', '#244de2', '#ffffff', '#e1e9ff', '#a2c6ff'],
-    dark: ['#07080a', '#181a20', '#fafbff', '#99bcff', '#081127', '#252f4c', '#99bcff'],
-  },
-};
+import { schools, palettes } from '../src/styles/tokens.ts';
+export { schools } from '../src/styles/tokens.ts';
 export function applySchool(root, school, tone) {
   root.dataset.school = school;
   const colors = palettes[school]?.[tone];

@@ -1,31 +1,11 @@
-import { local } from './calendar.js';
 import { btn, esc, dateText } from './ui.js';
 
 export const kinds = ['Домашнее задание', 'Вебинар', 'Практика'];
 export const caption = ['ДЗ по вебинару', 'Вебинар', 'Практика'];
 export const quickTitle = (k, date) => caption[k] + ' · ' + dateText(date);
 
-// Timestamps order completions even when multiple tasks have the same due date.
-export function finishTask(s, task, date = local().date, quick = false, previous = task.percent) {
-  const at = s.records.reduce(
-    (time, r) => (r.finished === date && r.completion ? Math.max(time, r.completion.at + 1) : time),
-    Date.now(),
-  );
-  task.completion = { at, previous: Number.isInteger(previous) && previous < 100 ? previous : 0, quick };
-  Object.assign(task, { done: true, finished: date, percent: 100 });
-}
-export function reopenTask(task) {
-  Object.assign(task, { done: false, finished: '', percent: task.completion?.previous ?? 0 });
-  delete task.completion;
-}
-export function completed(list) {
-  return list
-    .filter((r) => r.done)
-    .reverse()
-    .sort(
-      (a, b) => b.finished.localeCompare(a.finished) || (b.completion?.at ?? 0) - (a.completion?.at ?? 0),
-    );
-}
+import { reopenTask } from '../src/features/tasks/completion.ts';
+export { finishTask, reopenTask, completed } from '../src/features/tasks/completion.ts';
 export function cancelButton(task, label = 'Отменить') {
   if (!task) return '';
   return (

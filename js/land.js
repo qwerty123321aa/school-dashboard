@@ -1,18 +1,7 @@
 // Adapt old preferences at the view boundary. Backups and saved combinations keep their original data.
 import { btn, esc, icon } from './ui.js';
-export const variants = {
-  dark: { bg: '#0d0b14', ink: '#fcfaff', card: '#211e30', accent: '#dfff49', on: '#161422' },
-  light: { bg: '#f3f1fa', ink: '#1c142e', card: '#ffffff', accent: '#6524ca', on: '#ffffff' },
-};
-export function variant(s) {
-  if (s.theme === 'custom') {
-    const parts = [1, 3, 5].map((i) => parseInt(s.background.slice(i, i + 2), 16));
-    return parts[0] * 0.299 + parts[1] * 0.587 + parts[2] * 0.114 > 155 ? 'light' : 'dark';
-  }
-  if (s.theme === 'system')
-    return globalThis.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  return ['light', 'material'].includes(s.theme) ? 'light' : 'dark';
-}
+import { variants } from '../src/styles/tokens.ts';
+export { variants, variant } from '../src/styles/tokens.ts';
 export const asLand = (look) => ({ ...look, cards: 'ЕГЭLAND', style: 'Стандарт' });
 export function themes(value, instant = false) {
   return (
