@@ -3,17 +3,17 @@ import { native, syncReminders, updateWidget } from '../src/native/bridge.ts';
 
 let processed,
   running = Promise.resolve();
-export function syncAgenda(data, profile, report) {
+export function syncAgenda(data, profile, report, force = false) {
   if (!native) return;
   const day = local().date;
-  if (processed?.data === data && processed.day === day) return;
+  if (!force && processed?.data === data && processed.day === day) return;
   processed = { data, day };
   const revision = processed;
   running = running
     .then(async () => {
       if (revision !== processed) return;
       const now = Date.now();
-      const events = data.records.filter((r) => r.type === 'event');
+      const events = data.records.filter((r) => r.type === 'event' && r.date >= day && !r.done);
       const tasks = data.records
         .filter((r) => r.type === 'task' && !r.done)
         .sort((a, b) => a.date.localeCompare(b.date));
@@ -38,6 +38,23 @@ export function syncAgenda(data, profile, report) {
             time: l.start,
           });
       }
+      if (data.alerts) {
+        for (const [i, lesson] of lessons.entries()) {
+          const next = lessons[i + 1];
+          reminders.push({
+            at: lesson.start,
+            title: lesson.name + (lesson.room ? ' · каб. ' + lesson.room : ''),
+          });
+          if (next?.start !== lesson.end)
+            reminders.push({
+              at: lesson.end,
+              title:
+                next?.date === lesson.date
+                  ? 'Перемена · ' + next.name + ' в ' + next.time
+                  : 'Занятия закончились',
+            });
+        }
+      }
       await Promise.all([
         updateWidget({ lessons, task: tasks[0]?.title || '' }),
         syncReminders(
@@ -50,6 +67,9 @@ export function syncAgenda(data, profile, report) {
       ]);
     })
     .catch((err) => {
-      if (revision === processed) report(err);
+      if (revision === processed) {
+        processed = null;
+        report(err);
+      }
     });
 }

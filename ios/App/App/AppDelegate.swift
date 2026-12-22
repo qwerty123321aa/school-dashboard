@@ -55,7 +55,7 @@ final class DashboardController: CAPBridgeViewController {
 final class SchoolWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "SchoolWidgetPlugin"
     let jsName = "SchoolWidget"
-    let pluginMethods = [CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise)]
     @objc func write(_ call: CAPPluginCall) {
         guard let json = call.getString("json"),
               let store = UserDefaults(suiteName: "group.io.github.qwerty123321aa.schooldashboard") else {

@@ -32,7 +32,7 @@ function preview(summary) {
     )
     .join('');
 }
-export function transferPanel({ modal, sheet, active, switchProfile, replace }) {
+export function transferPanel({ modal, sheet, active, switchProfile, replace, context }) {
   let url;
   const clear = () => {
     if (url) URL.revokeObjectURL(url);
@@ -146,8 +146,17 @@ export function transferPanel({ modal, sheet, active, switchProfile, replace }) 
         report('Проверяю файл…');
         let archive, summary;
         if (json) {
-          if (!file?.size || file.size > maxBytes) throw Error('Выберите JSON до 128 МБ.');
-          archive = singleProfile(JSON.parse(await file.text()), f.get('title').trim());
+          const value = JSON.parse(await file.text());
+          if (value?.format === 'SchoolWeek-1') {
+            if (!replace) throw Error('Для загрузки шаблона сначала создайте профиль.');
+            const { readWeek, templateDiff } = await import('../share.js');
+            const { review } = await import('../importer.js');
+            const d = context.date();
+            const week = await readWeek(file);
+            review(context, templateDiff(context.data(), week, d), 'Шаблон недели · ' + d);
+            return;
+          }
+          archive = singleProfile(value, f.get('title').trim());
           summary = await verifyArchive(archive);
         } else ({ archive, summary } = await unseal(file, f.get('password')));
         screen(
@@ -159,8 +168,8 @@ export function transferPanel({ modal, sheet, active, switchProfile, replace }) 
               ? '<label>Куда восстановить<select name="destination"><option value="new">Новый профиль</option><option value="active">Заменить текущий профиль с сохранением предыдущей версии</option></select></label>'
               : '') +
             submit('Восстановить · ' + summary.length),
-          async (_, progress) => {
-            if (json && replace && _.get('destination') === 'active') {
+          async (choice, progress) => {
+            if (json && replace && choice.get('destination') === 'active') {
               await replace(archive.profiles[0].meta.find(([k]) => k === 'live')[1].data);
               sheet.close();
               return;

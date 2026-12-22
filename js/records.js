@@ -248,7 +248,7 @@ export function editor(ctx, type, id = '', preset = {}) {
       date: f.get('date'),
       body: f.get('body').trim(),
     };
-    if (type === 'mock')
+    if (type === 'mock' || (type === 'task' && f.has('ege')))
       item.examMode =
         item.subject === old?.subject && old.examMode
           ? old.examMode

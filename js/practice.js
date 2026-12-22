@@ -2,6 +2,47 @@ import { local, add } from './calendar.js';
 import { subjects } from './model.js';
 import { btn, esc, field, select, save, section, heading, empty, panel, dateText } from './ui.js';
 const reasons = ['Не знал', 'Перепутал', 'Не успел'];
+export function reviewQueue(s, today = local().date) {
+  const queue = [];
+  for (const v of s.practice || []) {
+    const due = v.repeatAt || v.date;
+    if (v.kind !== 'oral' && due <= today)
+      queue.push({
+        action: 'practice-open',
+        id: v.id,
+        title: v.title,
+        subject: v.subject,
+        due,
+        label: v.kind === 'error' ? 'Ошибка' : 'Повторение',
+      });
+  }
+  for (const card of s.library) {
+    if (card.type === 'card' && card.date <= today)
+      queue.push({
+        action: 'flip-card',
+        id: card.id,
+        title: card.title,
+        subject: card.subject,
+        due: card.date,
+        label: 'Карточка',
+      });
+  }
+  s.exam.forEach((v, i) =>
+    v.topics.forEach((topic, j) => {
+      if (topic.status === 'Повторить')
+        queue.push({
+          action: 'topic-edit',
+          id: i + ':' + j,
+          title: topic.name,
+          subject: v.name,
+          due: today,
+          label: 'Тема',
+        });
+    }),
+  );
+  return queue.sort((a, b) => a.due.localeCompare(b.due));
+}
+
 export function practice(c) {
   let mode = 'Ошибки',
     stop = null;
@@ -21,7 +62,7 @@ export function practice(c) {
     }
     const type = { Ошибки: 'error', Повторение: 'review', Устно: 'oral' }[mode],
       items = list()
-        .filter((v) => v.kind === type)
+        .filter((v) => v.kind === type && (type !== 'review' || v.date > local().date))
         .sort((a, b) => a.date.localeCompare(b.date));
     return (
       heading('Практика', 'Ошибки, повторение и устные ответы') +
@@ -51,19 +92,24 @@ export function practice(c) {
       (type === 'review'
         ? section(
             'Повторить сегодня',
-            [
-              ...items
-                .filter((v) => v.date <= local().date)
-                .map((v) => btn('practice-open', esc(v.title), v.id, 'entry')),
-              ...c
-                .data()
-                .library.filter((v) => v.type === 'card' && v.date <= local().date)
-                .map((v) => btn('flip-card', esc(v.title), v.id, 'entry')),
-            ].join('') || empty('Всё повторено.'),
+            reviewQueue(c.data())
+              .map((v) =>
+                btn(
+                  v.action,
+                  '<span><b>' +
+                    esc(v.title) +
+                    '</b><small>' +
+                    esc([v.label, v.subject].filter(Boolean).join(' · ')) +
+                    '</small></span>›',
+                  v.id,
+                  'entry',
+                ),
+              )
+              .join('') || empty('Всё повторено.'),
           )
         : '') +
       section(
-        mode,
+        type === 'review' ? 'Дальше по плану' : mode,
         items.length
           ? items
               .map((v) =>
@@ -87,7 +133,7 @@ export function practice(c) {
                 ),
               )
               .join('')
-          : empty('Добавьте свою первую запись.'),
+          : empty(type === 'review' ? 'Позже повторять пока нечего.' : 'Добавьте свою первую запись.'),
       )
     );
   }
@@ -156,7 +202,7 @@ export function practice(c) {
         (v.kind === 'oral' || v.kind === 'review'
           ? '<details><summary>Свериться с планом ответа</summary><p>' + esc(v.body) + '</p></details>'
           : '<p>' + esc(v.body) + '</p>') +
-        (v.kind === 'review'
+        (v.kind !== 'oral'
           ? '<div class="quick">' +
             ['Трудно', 'Нормально', 'Легко'].map((l, i) => btn('rate', l, id + '|' + i)).join('') +
             '</div>'
@@ -342,7 +388,9 @@ export function practice(c) {
         await change((a) => {
           const t = a.find((v) => v.id === id);
           t.interval = i === '0' ? 1 : Math.min(90, (t.interval || 1) * (i === '1' ? 3 : 7));
-          t.date = add(local().date, t.interval);
+          const next = add(local().date, t.interval);
+          if (t.kind === 'error') t.repeatAt = next;
+          else t.date = next;
         }, 'Следующее повторение');
         document.querySelector('dialog').close();
         break;

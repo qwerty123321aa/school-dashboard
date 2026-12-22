@@ -174,6 +174,7 @@ export function validate(s) {
             date(v.date) &&
             defined(v.subject, 70) &&
             ['review', 'error', 'oral'].includes(v.kind) &&
+            (v.repeatAt === undefined || date(v.repeatAt)) &&
             Array.isArray(v.attempts) &&
             v.attempts.every(
               (t) =>

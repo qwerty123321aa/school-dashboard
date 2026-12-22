@@ -698,26 +698,20 @@ function tick(notify = true) {
     lastPhase &&
     lastPhase !== phase &&
     data.alerts &&
-    (native || window.Notification?.permission === 'granted') &&
+    !native &&
+    window.Notification?.permission === 'granted' &&
     ['active', 'break', 'done'].includes(s.kind)
   ) {
-    if (native)
-      void alertNow(
-        s.active?.name || labels[s.kind],
-        s.next ? 'Далее ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
-        1,
-      ).catch(() => toast('Уведомление недоступно'));
-    else
-      navigator.serviceWorker
-        ?.getRegistration()
-        .then((r) =>
-          r?.showNotification(s.active?.name || labels[s.kind], {
-            body: s.next ? 'Далее: ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
-            icon: './icons/clock-light-192.png',
-            tag: 'school-bell',
-          }),
-        )
-        .catch(() => {});
+    navigator.serviceWorker
+      ?.getRegistration()
+      .then((r) =>
+        r?.showNotification(s.active?.name || labels[s.kind], {
+          body: s.next ? 'Далее: ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
+          icon: './icons/clock-light-192.png',
+          tag: 'school-bell',
+        }),
+      )
+      .catch(() => {});
   }
   lastPhase = phase;
   if (!sheet.open && !pending && !document.body.classList.contains('sorting-slots')) {
@@ -733,7 +727,7 @@ function tick(notify = true) {
 function resume() {
   clearInterval(timer);
   if (!document.hidden) {
-    if (data) syncAgenda(data, profile, error);
+    if (data) syncAgenda(data, profile, error, true);
     tick(false);
     timer = setInterval(tick, 1000);
   }
@@ -1044,7 +1038,14 @@ document.addEventListener('click', async (e) => {
     if (act === 'transfer') {
       if (pending) await pending;
       const { transferPanel } = await import('./transfer/panel.js');
-      transferPanel({ modal, sheet, active: profile, switchProfile, replace: data ? replace : null });
+      transferPanel({
+        modal,
+        sheet,
+        active: profile,
+        switchProfile,
+        replace: data ? replace : null,
+        context,
+      });
       return;
     }
     if (act === 'resume-setup') {

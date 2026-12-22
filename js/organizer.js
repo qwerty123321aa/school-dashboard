@@ -1,4 +1,4 @@
-import { replan } from './insights.js';
+import { replan, remaining } from './insights.js';
 import { finishTask, reopenTask } from './completion.js';
 import { local, add, daily, minute, weekday } from './calendar.js';
 import { btn, esc, field, save, section, heading, panel, empty, dateText, fmtMin } from './ui.js';
@@ -153,34 +153,28 @@ export function organizer(c) {
           .reduce((a, x) => a + x.minutes, 0);
       const need = tasks
         .filter((t) => t.date === day)
-        .reduce(
-          (a, t) =>
-            a +
-            Math.max(
-              0,
-              (t.estimate || estimate(s, t).minutes) -
-                s.records
-                  .filter(
-                    (x) =>
-                      x.taskId === t.id &&
-                      (x.type === 'log' || (x.type === 'event' && !eventEnded(x) && x.date <= day)),
-                  )
-                  .reduce((sum, x) => sum + x.minutes, 0),
-            ),
-          0,
-        );
+        .reduce((a, t) => {
+          const planned = s.records
+            .filter((x) => x.taskId === t.id && x.type === 'event' && !eventEnded(x) && x.date <= day)
+            .reduce((total, x) => total + x.minutes, 0);
+          return a + Math.max(0, remaining(s, t) - planned);
+        }, 0);
+      const used = s.records
+        .filter((x) => x.type === 'event' && x.date === day && x.kind !== 'Личное')
+        .reduce((a, x) => a + x.minutes, 0);
+      const available = Math.min(capacity, Math.max(0, (s.planning?.limit || 1440) - used));
       return (
         '<div class="load-row"><b>' +
         dateText(day) +
         '</b><span>' +
-        fmtMin(capacity) +
+        fmtMin(available) +
         ' свободно</span><small>События: ' +
         fmtMin(scheduled) +
         ' · к сроку без плана: ' +
         fmtMin(need) +
-        (need > capacity ? ' · перегрузка' : '') +
+        (need > available ? ' · не хватает ' + fmtMin(need - available) : '') +
         '</small><meter value="' +
-        Math.min(1, need / (capacity || 1)) +
+        Math.min(1, need / (available || 1)) +
         '" min="0" max="1"></meter></div>'
       );
     }).join('');

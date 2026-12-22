@@ -15,7 +15,8 @@ private struct Provider: TimelineProvider {
         completion(entries().first ?? placeholder(in: context))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        completion(Timeline(entries: entries(), policy: .atEnd))
+        let timeline = entries()
+        completion(Timeline(entries: timeline, policy: timeline.count > 1 ? .atEnd : .never))
     }
     private func entries() -> [Entry] {
         let now = Date()
@@ -26,7 +27,11 @@ private struct Provider: TimelineProvider {
         return ([now] + Array(Set(dates)).sorted().prefix(32)).map { date in
             let ms = date.timeIntervalSince1970 * 1000
             let lesson = lessons.first { $0.end > ms }
-            let detail = lesson.map { ($0.start <= ms ? "Сейчас" : "Далее · " + $0.date + " · " + $0.time) + ($0.room.isEmpty ? "" : " · каб. " + $0.room) }
+            var detail = lesson.map { ($0.start <= ms ? "Сейчас" : "Далее · " + $0.date + " · " + $0.time) + ($0.room.isEmpty ? "" : " · каб. " + $0.room) }
+            if let current = lesson, current.start <= ms,
+               let next = lessons.first(where: { $0.start >= current.end && $0.date == current.date }), !next.room.isEmpty {
+                detail = (detail ?? "") + " · далее каб. " + next.room
+            }
             return Entry(date: date, title: lesson?.name ?? "Уроков впереди нет", detail: detail ?? "Учебный день", task: data?.task ?? "")
         }
     }

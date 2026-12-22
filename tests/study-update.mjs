@@ -67,3 +67,21 @@ test('Planning observes daily cap and prioritizes selected task', () => {
   assert.equal(p.events[0].minutes, 20);
   assert.equal(p.rest.length, 1);
 });
+
+import { reviewQueue } from '../js/practice.js';
+test('Review combines four sources and a scheduled retry preserves the date of the error', () => {
+  const s = migrate();
+  s.practice = [
+    { kind: 'error', title: 'Дата', date: '2026-12-05' },
+    { kind: 'review', title: 'Формула', date: '2026-12-06' },
+  ];
+  s.library = [{ type: 'card', title: 'Правило', date: '2026-12-07' }];
+  s.exam[0].topics = [{ name: 'Причастия', status: 'Повторить' }];
+  assert.deepEqual(
+    reviewQueue(s, '2026-12-07').map((v) => v.title),
+    ['Дата', 'Формула', 'Правило', 'Причастия'],
+  );
+  s.practice[0].repeatAt = '2026-12-09';
+  assert.equal(reviewQueue(s, '2026-12-08').length, 3);
+  assert.equal(s.practice[0].date, '2026-12-05');
+});

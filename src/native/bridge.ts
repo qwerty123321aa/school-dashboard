@@ -56,7 +56,7 @@ export async function saveToDevice(name: string, file: Blob) {
 }
 
 type WidgetData = {
-  lessons: { name: string; room: string; start: number; end: number; time: string }[];
+  lessons: { date: string; name: string; room: string; start: number; end: number; time: string }[];
   task: string;
 };
 const widget = registerPlugin<{ write(options: { json: string }): Promise<void> }>('SchoolWidget');

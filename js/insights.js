@@ -75,9 +75,11 @@ export function replan(c, preferred = '') {
   const candidates = s.records.filter(
     (r) =>
       r.type === 'event' &&
+      !r.done &&
+      r.kind !== 'Личное' &&
       openIds.has(r.taskId) &&
       r.date === clock.date &&
-      minute(r.start) >= minute(clock.time),
+      minute(r.start) * 60 > clock.sec,
   );
   const shadow = { ...s, records: s.records.filter((r) => !candidates.includes(r)) };
   const plan = distribute(shadow, clock.date, 7, preferred);

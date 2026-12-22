@@ -43,6 +43,11 @@ public class ScheduleWidget extends AppWidgetProvider {
                 title = l.getString("name");
                 detail = (active ? "Сейчас" : "Далее · " + l.optString("date") + " · " + l.getString("time"));
                 if (!l.optString("room").isEmpty()) detail += " · каб. " + l.getString("room");
+                if (active && i + 1 < lessons.length()) {
+                    JSONObject next = lessons.getJSONObject(i+1);
+                    if (next.getString("date").equals(l.getString("date")) && !next.optString("room").isEmpty())
+                        detail += " · далее каб. " + next.getString("room");
+                }
                 boundary = l.getLong(active ? "end" : "start");
                 break;
             }

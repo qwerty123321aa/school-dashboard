@@ -14,7 +14,7 @@ import { extraPage } from './hub.js';
 import { libRow } from './library.js';
 import { profile, profileName } from './profiles.js';
 import { organizer } from './organizer.js';
-import { practice } from './practice.js';
+import { practice, reviewQueue } from './practice.js';
 import { local, weekday, add, daily, label, minute, days } from './calendar.js';
 import { subjects, progress, due, cards } from './model.js';
 import {
@@ -316,10 +316,7 @@ export function studio(ctx) {
       order,
     );
     const nextTask = sort(all).find((task) => task.date <= c.date) || pending[0];
-    const reviews = [
-      ...(s.practice || []).filter((v) => v.kind === 'review'),
-      ...s.library.filter((v) => v.type === 'card'),
-    ].filter((v) => v.date <= c.date);
+    const reviews = reviewQueue(s, c.date);
     const hour = Number(c.time.slice(0, 2));
     return (
       '<div class="sd-top"><div class="sd-date">' +
@@ -348,7 +345,7 @@ export function studio(ctx) {
             (k === 'lesson' && (nextTask || reviews.length)
               ? section(
                   'Следующий шаг',
-                  nextTask
+                  nextTask && (!reviews.length || nextTask.date <= c.date)
                     ? btn(
                         'task-plan',
                         esc(nextTask.title) + ' · ' + dateText(nextTask.date),
@@ -855,7 +852,27 @@ export function studio(ctx) {
       (statsScope === 'День' ? '' : report(data(), d, statsScope === 'Месяц', chart))
     );
   }
+  function sessionResult(entry) {
+    const task = of('task').find((r) => r.id === entry.taskId && !r.done);
+    ctx.modal(
+      'Итог сессии',
+      field('result', 'Что удалось сделать?', 'text', '', 'maxlength="400"') +
+        (task ? select('outcome', 'Задание', ['Продолжить позже', 'Закончил'], 'Продолжить позже') : '') +
+        save,
+      (f) =>
+        ctx.update((n) => {
+          const log = n.records.findLast((r) => r.type === 'log' && r.sessionStart === entry.sessionStart);
+          if (log) {
+            log.body = f.get('result').trim();
+            log.reviewed = true;
+          }
+          const target = n.records.find((r) => r.id === task?.id);
+          if (target && f.get('outcome') === 'Закончил') finishTask(n, target);
+        }, 'Итог концентрации'),
+    );
+  }
   function focus() {
+    const lastEntry = of('log').findLast((r) => r.sessionStart);
     const t = data().timer,
       lastTask = [...records()]
         .reverse()
@@ -879,6 +896,9 @@ export function studio(ctx) {
               btn('focus-start', 'Перерыв', 'break')) +
           '</div>',
       ) +
+      (!t && lastEntry && !lastEntry.reviewed
+        ? btn('session-result', 'Подвести итог сессии', lastEntry.id, 'plan-link')
+        : '') +
       (!t && lastTask
         ? btn(
             'task-plan',
@@ -1044,8 +1064,8 @@ export function studio(ctx) {
       key = c.date + c.time;
     if (!native && data().reminders && key !== lastReminder) {
       lastReminder = key;
-      const event = of('event').find((r) => r.date === c.date && r.start === c.time);
-      if (event) ctx.notify(event.title);
+      const event = of('event').filter((r) => r.date === c.date && r.start === c.time && !r.done);
+      if (event.length) ctx.notify(event.map((r) => r.title).join(' · '));
       if (c.time === '08:00') {
         const count = of('task').filter((r) => !r.done && r.date === c.date).length;
         if (count) ctx.notify('Задания на сегодня: ' + count);
@@ -1367,27 +1387,16 @@ export function studio(ctx) {
             ),
         );
         break;
+      case 'session-result': {
+        const entry = of('log').find((r) => r.id === x);
+        if (entry) sessionResult(entry);
+        break;
+      }
       case 'focus-stop': {
         const timer = data().timer;
         await stopFocus();
-        if (timer && timer.mode !== 'break') {
-          const task = of('task').find((r) => r.id === timer.taskId && !r.done);
-          ctx.modal(
-            'Итог сессии',
-            field('result', 'Что удалось сделать?', 'text', '', 'maxlength="400"') +
-              (task
-                ? select('outcome', 'Задание', ['Продолжить позже', 'Закончил'], 'Продолжить позже')
-                : '') +
-              save,
-            (f) =>
-              ctx.update((n) => {
-                const log = n.records.findLast((r) => r.type === 'log' && r.sessionStart === timer.start);
-                if (log) log.body = f.get('result').trim();
-                const target = n.records.find((r) => r.id === task?.id);
-                if (target && f.get('outcome') === 'Закончил') finishTask(n, target);
-              }, 'Итог концентрации'),
-          );
-        }
+        const entry = of('log').findLast((r) => r.sessionStart === timer?.start);
+        if (entry) sessionResult(entry);
         break;
       }
       default:
