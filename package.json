@@ -10,17 +10,26 @@
     "test": "node --test tests/*.mjs",
     "build": "pnpm typecheck && pnpm test && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test:browser": "node tests/browser/transfer.mjs"
+    "test:browser": "node tests/browser/transfer.mjs",
+    "mobile:sync": "pnpm build && cap sync"
   },
   "dependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/ios": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/share": "^8.0.3"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "playwright": "1.62.1",
     "typescript": "^5.9.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "@capacitor/cli": "^8.7.1"
   }
 }

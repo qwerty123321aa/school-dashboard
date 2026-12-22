@@ -1,8 +1,12 @@
+import { native, saveToDevice } from '../src/native/bridge.ts';
 import { add, weekday, days, template, validBells, local } from './calendar.js';
 import { esc, btn, empty } from './ui.js';
 import { review } from './importer.js';
-export const link = new URL('./', globalThis.location?.href || import.meta.url).href;
+export const link = native
+  ? 'https://qwerty123321aa.github.io/school-dashboard/'
+  : new URL('./', globalThis.location?.href || import.meta.url).href;
 export function download(name, blob) {
+  if (native) return saveToDevice(name, blob);
   const a = document.createElement('a');
   a.download = name;
   a.href = URL.createObjectURL(blob);

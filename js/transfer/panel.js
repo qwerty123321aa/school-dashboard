@@ -1,3 +1,4 @@
+import { native, saveToDevice } from '../../src/native/bridge.ts';
 import { esc, btn } from '../ui.js';
 import { seal, unseal, verifyArchive, maxBytes } from './archive.js';
 import { collect, restoreAll, singleProfile } from './storage.js';
@@ -96,6 +97,15 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
         const file = await seal(data, pass);
         report('Контрольное чтение архива…');
         const { summary } = await unseal(file, pass);
+        if (native) {
+          const name = 'School-' + new Date().toISOString().slice(0, 10) + '.schoolbackup';
+          screen(
+            'Архив проверен',
+            preview(summary) + submit('Сохранить архив · ' + Math.ceil(file.size / 1024) + ' КБ'),
+            async () => saveToDevice(name, file),
+          );
+          return;
+        }
         url = URL.createObjectURL(file);
         const fileName =
           'School-' + new Date().toISOString().replaceAll(':', '-').slice(0, 19) + '.schoolbackup';
@@ -118,7 +128,7 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
     screen(
       json ? 'Копия одного профиля' : 'Проверка архива',
       '<label>Выберите файл<input required type="file" name="archive" accept="' +
-        (json ? '.json,application/json' : '.schoolbackup,application/octet-stream') +
+        (native ? '*/*' : json ? '.json,application/json' : '.schoolbackup,application/octet-stream') +
         '"></label>' +
         (json
           ? '<label>Название нового профиля<input required name="title" maxlength="48" value="Из копии"></label>'

@@ -1,3 +1,5 @@
+import { native, connect, alertNow, allowNotifications } from '../src/native/bridge.ts';
+import { download } from './share.js';
 import { attachHeader } from '../src/components/Masthead.tsx';
 import { attachNavigation } from '../src/components/Navigation.tsx';
 import { schoolArt, schoolPicker, applySchool, schools } from './schools.js';
@@ -590,11 +592,12 @@ function render() {
 function offlineStatus() {
   const el = $('#offline');
   if (el)
-    el.textContent = navigator.serviceWorker?.controller
-      ? 'Доступно без интернета'
-      : swFailed
-        ? 'Офлайн-копия недоступна. Проверьте соединение и обновите страницу.'
-        : 'Подготовка офлайн-копии…';
+    el.textContent =
+      native || navigator.serviceWorker?.controller
+        ? 'Доступно без интернета'
+        : swFailed
+          ? 'Офлайн-копия недоступна. Проверьте соединение и обновите страницу.'
+          : 'Подготовка офлайн-копии…';
 }
 function key(c, s) {
   return [c.date, s.kind, s.active?.slot, s.next?.slot, page === 'bells' ? Math.floor(c.sec / 60) : ''].join(
@@ -665,19 +668,26 @@ function tick(notify = true) {
     lastPhase &&
     lastPhase !== phase &&
     data.alerts &&
-    window.Notification?.permission === 'granted' &&
+    (native || window.Notification?.permission === 'granted') &&
     ['active', 'break', 'done'].includes(s.kind)
   ) {
-    navigator.serviceWorker
-      ?.getRegistration()
-      .then((r) =>
-        r?.showNotification(s.active?.name || labels[s.kind], {
-          body: s.next ? 'Далее: ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
-          icon: './icons/clock-light-192.png',
-          tag: 'school-bell',
-        }),
-      )
-      .catch(() => {});
+    if (native)
+      void alertNow(
+        s.active?.name || labels[s.kind],
+        s.next ? 'Далее ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
+        1,
+      ).catch(() => toast('Уведомление недоступно'));
+    else
+      navigator.serviceWorker
+        ?.getRegistration()
+        .then((r) =>
+          r?.showNotification(s.active?.name || labels[s.kind], {
+            body: s.next ? 'Далее: ' + s.next.name + ' в ' + s.next.start : 'Учебный день',
+            icon: './icons/clock-light-192.png',
+            tag: 'school-bell',
+          }),
+        )
+        .catch(() => {});
   }
   lastPhase = phase;
   if (!sheet.open && !pending && !document.body.classList.contains('sorting-slots')) {
@@ -957,20 +967,20 @@ function calendar() {
   );
 }
 function exportFile() {
-  const a = document.createElement('a');
-  a.download =
+  const name =
     'school-dashboard-' + profileName().replace(/[^а-яёa-z0-9_-]+/gi, '-') + '-' + local().date + '.json';
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  a.href = url;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return download(name, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+}
+async function requestAlerts() {
+  return native
+    ? allowNotifications()
+    : !!window.Notification && (await Notification.requestPermission()) === 'granted';
 }
 async function alerts() {
   if (data.alerts) return update((n) => (n.alerts = false));
-  if (!('Notification' in window) || !navigator.serviceWorker?.controller)
+  if (!native && (!('Notification' in window) || !navigator.serviceWorker?.controller))
     throw Error('Для уведомлений откройте установленное приложение после загрузки офлайн-копии.');
-  if ((await Notification.requestPermission()) !== 'granted')
-    throw Error('Разрешите уведомления для этого сайта в настройках браузера.');
+  if (!(await requestAlerts())) throw Error('Разрешите уведомления в настройках устройства или браузера.');
   await update((n) => (n.alerts = true));
   toast('Уведомления включены, пока приложение открыто');
 }
@@ -1201,15 +1211,11 @@ document.addEventListener('click', async (e) => {
         await alerts();
         break;
       case 'reminders':
-        if (
-          !data.reminders &&
-          (!window.Notification || (await Notification.requestPermission()) !== 'granted')
-        )
-          throw Error('Требуется разрешение на уведомления.');
+        if (!data.reminders && !(await requestAlerts())) throw Error('Требуется разрешение на уведомления.');
         await update((n) => (n.reminders = !n.reminders));
         break;
       case 'export':
-        exportFile();
+        await exportFile();
         break;
       case 'import':
         $('#file').click();
@@ -1295,6 +1301,7 @@ document.addEventListener('keydown', (e) => {
 });
 async function notify(title) {
   toast(title);
+  if (native && data.reminders) return alertNow(title, 'School Dashboard', 2).catch(() => {});
   if (window.Notification?.permission === 'granted' && data.reminders) {
     const r = await navigator.serviceWorker?.getRegistration();
     await r?.showNotification(title, { icon: './icons/clock-light-192.png' }).catch(() => {});
@@ -1444,6 +1451,24 @@ async function boot() {
   document.addEventListener('visibilitychange', resume);
   window.addEventListener('pageshow', resume);
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', theme);
+  if (native) {
+    connect(
+      (active) => (active ? resume() : clearInterval(timer)),
+      () => {
+        if (sheet.open) {
+          if (typeof sheet.requestClose === 'function') sheet.requestClose();
+          else if (sheet.dispatchEvent(new Event('cancel', { cancelable: true }))) sheet.close();
+          return true;
+        }
+        if (page !== 'home') {
+          tab('home');
+          return true;
+        }
+        return false;
+      },
+    ).catch(() => toast('Системная навигация недоступна'));
+    return;
+  }
   if (import.meta.env.DEV) return;
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker

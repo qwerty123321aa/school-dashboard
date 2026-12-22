@@ -26,7 +26,7 @@ export async function fileRead(f, item) {
 export async function fileDownload(s, id) {
   const v = [...s.library, ...s.records].find((r) => r.id === id)?.file;
   if (!v) throw Error('Вложение не найдено.');
-  download(v.name, await (await fetch(v.payload)).blob());
+  await download(v.name, await (await fetch(v.payload)).blob());
 }
 export function libRow(v) {
   return btn(
