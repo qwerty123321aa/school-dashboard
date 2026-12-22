@@ -1,0 +1,82 @@
+name: School Dashboard mobile checks
+on:
+  push:
+    branches: [develop-4.0]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-develop-4
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:browser
+      - uses: actions/checkout@v4
+        with:
+          ref: 83445c864de6a4d4de767774ec21564890d21c40
+          path: .baseline
+          persist-credentials: false
+      - run: pnpm test:upgrade
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm exec cap sync android
+      - run: android/gradlew -p android --no-daemon testDebugUnitTest assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned-bundle
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    needs: android
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec cap sync ios
+      - name: Build simulator and check device compilation
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent build/sim/Build/Products/Debug-iphonesimulator/App.app School-simulator.zip
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: School-simulator.zip
+          if-no-files-found: error
+          retention-days: 7

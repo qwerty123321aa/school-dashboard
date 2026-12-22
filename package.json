@@ -10,6 +10,7 @@
     "test": "node --test tests/*.mjs",
     "build": "pnpm typecheck && pnpm test && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
+    "test:upgrade": "node tests/browser/upgrade.mjs",
     "test:browser": "node tests/browser/transfer.mjs",
     "mobile:sync": "pnpm build && cap sync"
   },
