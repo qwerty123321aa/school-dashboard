@@ -1,6 +1,6 @@
 import { finishTask, cancelButton } from './completion.js';
 import { local, add, weekday, label, minute, daily } from './calendar.js';
-import { estimate, free, event, hhmm } from './planning.js';
+import { estimate, free, event, hhmm, eventEnded } from './planning.js';
 import { dailyMinutes, row, rows, conflicts } from './records.js';
 import { esc, btn, stat, section, empty, heading, dateText, fmtMin, save, select, field } from './ui.js';
 export function natural(text, d = local().date) {
@@ -28,8 +28,13 @@ export function remaining(s, r) {
     .reduce((a, r) => a + r.minutes, 0);
   return Math.max(0, Math.ceil(mins - Math.max(logged, (mins * (r.percent || 0)) / 100)));
 }
-export function distribute(s, start, count) {
-  const list = open(s).sort((a, b) => a.date.localeCompare(b.date) || rank[a.priority] - rank[b.priority]);
+export function distribute(s, start, count, preferred) {
+  const list = open(s).sort(
+    (a, b) =>
+      Number(b.id === preferred) - Number(a.id === preferred) ||
+      a.date.localeCompare(b.date) ||
+      rank[a.priority] - rank[b.priority],
+  );
   const budgets = new Map();
   const end = add(start, count - 1),
     slots = [],
@@ -39,7 +44,7 @@ export function distribute(s, start, count) {
   for (const r of list) {
     const limit = r.date < start ? end : r.date;
     const planned = s.records
-      .filter((x) => x.taskId === r.id && x.type === 'event' && x.date >= local().date && x.date <= limit)
+      .filter((x) => x.taskId === r.id && x.type === 'event' && !eventEnded(x) && x.date <= limit)
       .reduce((a, x) => a + x.minutes, 0);
     let length = Math.ceil(remaining(s, r) - planned);
     for (const slot of slots) {
@@ -63,7 +68,7 @@ export function distribute(s, start, count) {
   }
   return { events, rest };
 }
-export function replan(c) {
+export function replan(c, preferred = '') {
   const s = c.data(),
     clock = local();
   const openIds = new Set(open(s).map((t) => t.id));
@@ -75,7 +80,7 @@ export function replan(c) {
       minute(r.start) >= minute(clock.time),
   );
   const shadow = { ...s, records: s.records.filter((r) => !candidates.includes(r)) };
-  const plan = distribute(shadow, clock.date, 7);
+  const plan = distribute(shadow, clock.date, 7, preferred);
   const lines = (list) =>
     list
       .map(
@@ -87,7 +92,21 @@ export function replan(c) {
       .join('');
   c.modal(
     'Перестроить план',
-    section('Снять с сегодняшнего плана', lines(candidates) || empty('Нет блоков заданий.')) +
+    '<label>Что запланировать в первую очередь<select name="planFirst"><option value="">По срокам и приоритету</option>' +
+      open(s)
+        .map(
+          (t) =>
+            '<option value="' +
+            esc(t.id) +
+            '"' +
+            (preferred === t.id ? ' selected' : '') +
+            '>' +
+            esc(t.title) +
+            '</option>',
+        )
+        .join('') +
+      '</select></label>' +
+      section('Снять с сегодняшнего плана', lines(candidates) || empty('Нет блоков заданий.')) +
       section('Новый план', lines(plan.events) || empty('Нет свободных блоков.')) +
       (plan.rest.length ? section('Не помещается', empty(plan.rest.join(' / '))) : '') +
       (candidates.length || plan.events.length ? save : ''),
@@ -102,6 +121,7 @@ export function replan(c) {
         }
       }, 'Перестроение плана'),
   );
+  document.querySelector('dialog [name=planFirst]').onchange = (e) => replan(c, e.target.value);
 }
 export function propose(c, days) {
   const s = c.data(),

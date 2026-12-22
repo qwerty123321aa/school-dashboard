@@ -67,7 +67,8 @@ export function choose(s, f) {
   if (names.includes(catalogue[2]) && names.includes(catalogue[3]))
     throw Error('Выберите один уровень математики.');
   for (const row of s.records) {
-    if (row.type === 'mock' && !row.examMode) row.examMode = all.find((v) => v.name === row.subject)?.mode;
+    if ((row.type === 'mock' || row.ege) && !row.examMode)
+      row.examMode = all.find((v) => v.name === row.subject)?.mode;
   }
   s.mode = mode;
   s.exam = names.map((name) => {

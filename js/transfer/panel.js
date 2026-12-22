@@ -185,7 +185,7 @@ export function transferPanel({ modal, sheet, active, switchProfile, replace }) 
       const file = input.files[0];
       if (!file) return;
       const json = await isJson(file);
-      if (input.files[0] !== file) return;
+      if (!input.isConnected || input.files[0] !== file) return;
       for (const [name, show] of [
         ['password', !json],
         ['title', json],

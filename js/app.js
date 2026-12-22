@@ -129,6 +129,29 @@ async function update(fn, title) {
   const baseline = data;
   const n = structuredClone(data);
   fn(n);
+  const taskCounts = (state, name, mode) => {
+    const items = state.records.filter(
+      (r) => r.type === 'task' && r.ege && r.subject === name && (!r.examMode || r.examMode === mode),
+    );
+    return [items.filter((r) => r.done).length, items.length];
+  };
+  for (const course of n.exam) {
+    if (n.mode !== data.mode) break;
+    const [done, total] = taskCounts(n, course.name, n.mode);
+    const [oldDone, oldTotal] = taskCounts(data, course.name, n.mode);
+    if (done !== oldDone || total !== oldTotal)
+      course.progressNote =
+        'Задания · было ' +
+        oldDone +
+        ' из ' +
+        oldTotal +
+        ', теперь ' +
+        done +
+        ' из ' +
+        total +
+        '. ' +
+        (title || 'Список изменён');
+  }
   const change = scheduleHistory(data, n);
   if (change) {
     preventNewOverlaps(data, n);

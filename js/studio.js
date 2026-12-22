@@ -71,7 +71,7 @@ const addBtn = (kind, title = 'Добавить') => btn('create', icon('plus') 
 const remain = (d) => Math.round((Date.parse(d) - Date.parse(today())) / 86400000);
 const showCount = (d) => (d ? (remain(d) >= 0 ? remain(d) + ' дн.' : 'Дата прошла') : 'Дата не задана');
 const sub = (r, s) => r.subject === s;
-const schoolTasks = (list, s) => list.filter((r) => r.type === 'task' && r.ege && (!s || sub(r, s)));
+
 const meter = (pct) => '<div class="bar"><i style="width:' + (pct ?? 0) + '%"></i></div>';
 function chart(series, max, caption) {
   if (!series.length) return empty('Здесь появится график после первой записи.');
@@ -135,6 +135,14 @@ export function studio(ctx) {
     logQuery = '';
   const nextPage = (act, count, limit) =>
     count > limit ? btn(act, 'Показать ещё · ' + Math.min(30, count - limit), '', 'textbtn') : '';
+  const schoolTasks = (list, subject) =>
+    list.filter(
+      (r) =>
+        r.type === 'task' &&
+        r.ege &&
+        (!subject || sub(r, subject)) &&
+        (!r.examMode || r.examMode === data().mode),
+    );
   function fillHistory(log) {
     const list = completed(schoolTasks(records(), data().exam[examIndex]?.name)).filter((r) =>
       [r.title, r.body, r.kind, r.date, r.finished].some((x) =>
@@ -542,6 +550,7 @@ export function studio(ctx) {
     return (
       btn('exam-back', '‹ Все предметы', '', 'textbtn') +
       subjectHeader(cfg) +
+      (cfg.progressNote ? '<p class="hint">' + esc(cfg.progressNote) + '</p>' : '') +
       quickChecks(list, i) +
       weeklyLine(cfg) +
       '<div class="numbers">' +

@@ -152,6 +152,15 @@ export function validate(s) {
         Number.isInteger(s.planning.travel) &&
         number(s.planning.travel, 0, 240)),
   );
+  check(
+    !s.planning ||
+      ((s.planning.limit == null ||
+        (Number.isInteger(s.planning.limit) && number(s.planning.limit, 1, 1440))) &&
+        ((!s.planning.lunchStart && !s.planning.lunchEnd) ||
+          (clockTime(s.planning.lunchStart) &&
+            clockTime(s.planning.lunchEnd) &&
+            s.planning.lunchStart < s.planning.lunchEnd))),
+  );
   check(!s.bag || (date(s.bag.date) && text(s.bag.text, 400)));
   check(
     s.practice === undefined ||

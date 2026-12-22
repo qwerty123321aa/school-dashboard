@@ -133,7 +133,12 @@ export function completeExam(n, index, k, date = local().date, choice) {
     kind = kinds[k];
   if (!kind || !subject) throw Error('Выберите предмет и вид задания.');
   const items = n.records.filter(
-    (r) => r.type === 'task' && r.ege && r.subject === subject && r.kind === kind,
+    (r) =>
+      r.type === 'task' &&
+      r.ege &&
+      r.subject === subject &&
+      r.kind === kind &&
+      (!r.examMode || r.examMode === n.mode),
   );
   const pending = items.filter((r) => !r.done);
   const entry =

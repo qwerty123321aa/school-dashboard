@@ -164,6 +164,7 @@ export function checkV3(s, check, morning) {
   check(!(s.exam.some((c) => c.name === catalogue[2]) && s.exam.some((c) => c.name === catalogue[3])));
   const courses = [...s.exam, ...s.archived];
   check(new Set(courses.map((v) => JSON.stringify([v.mode, v.name]))).size === courses.length);
+  check(new Set(s.exam.map((v) => v.name)).size === s.exam.length && s.exam.every((v) => v.mode === s.mode));
   for (const c of courses) {
     check(
       named(c.name) &&

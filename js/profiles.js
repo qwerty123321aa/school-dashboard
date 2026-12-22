@@ -29,6 +29,7 @@ export function createProfile(name, copy, data, year = false) {
                 ...v,
                 date: '',
                 current: null,
+                progressNote: '',
                 target: null,
                 topics: v.topics.map((t) => ({ ...t, status: 'Не изучено' })),
               })),
