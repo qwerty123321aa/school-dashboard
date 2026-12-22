@@ -16,12 +16,24 @@ export function setName(name, id = profile) {
   if (!name.trim() || name.trim().length > 48) throw Error('Введите имя до 48 символов.');
   localStorage.setItem(prefix + id, name.trim());
 }
-export function createProfile(name, copy, data) {
+export function createProfile(name, copy, data, year = false) {
   const id = crypto.randomUUID();
   if (copy)
     localStorage.setItem(
       'school.seed.' + id,
       JSON.stringify({
+        ...(year
+          ? {
+              mode: data.mode,
+              exam: data.exam.map((v) => ({
+                ...v,
+                date: '',
+                current: null,
+                target: null,
+                topics: v.topics.map((t) => ({ ...t, status: 'Не изучено' })),
+              })),
+            }
+          : {}),
         alternate: data.alternate,
         second: data.second,
         zone: data.zone,

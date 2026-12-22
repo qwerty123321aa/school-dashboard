@@ -32,7 +32,7 @@ function preview(summary) {
     )
     .join('');
 }
-export function transferPanel({ modal, sheet, active, switchProfile }) {
+export function transferPanel({ modal, sheet, active, switchProfile, replace }) {
   let url;
   const clear = () => {
     if (url) URL.revokeObjectURL(url);
@@ -62,21 +62,25 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
       return false;
     });
   }
+  const stamp = () => localStorage.setItem('school.archive-export', String(Date.now()));
   function home() {
     clear();
     screen(
       'Перенос данных',
       '<p class="hint">Полный архив включает все профили на этом устройстве, расписание, настройки, вложения и предыдущие версии. Данные обрабатываются на устройстве.</p><div class="stack">' +
         btn('archive-new', 'Создать полный архив', '', 'primary') +
-        btn('archive-open', 'Проверить или восстановить архив') +
-        btn('archive-json', 'Добавить профиль из JSON') +
-        '</div>',
+        btn('archive-open', 'Открыть файл и перенести данные') +
+        '</div><p class="hint">' +
+        (localStorage.getItem('school.archive-export')
+          ? 'Последняя отправка архива · ' +
+            new Date(Number(localStorage.getItem('school.archive-export'))).toLocaleDateString('ru-RU')
+          : 'На этом устройстве ещё не отмечена отправка полного архива.') +
+        '</p>',
       () => {},
     );
     const bind = (id, fn) => (sheet.querySelector('[data-act=' + id + ']').onclick = fn);
     bind('archive-new', create);
-    bind('archive-open', () => load(false));
-    bind('archive-json', () => load(true));
+    bind('archive-open', load);
   }
   function create() {
     screen(
@@ -102,7 +106,10 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
           screen(
             'Архив проверен',
             preview(summary) + submit('Сохранить архив · ' + Math.ceil(file.size / 1024) + ' КБ'),
-            async () => saveToDevice(name, file),
+            async () => {
+              await saveToDevice(name, file);
+              stamp();
+            },
           );
           return;
         }
@@ -121,23 +128,22 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
             ' КБ</a>',
           () => {},
         );
+        sheet.querySelector('[data-save-archive]').onclick = stamp;
       },
     );
   }
-  function load(json) {
+  function load() {
     screen(
-      json ? 'Копия одного профиля' : 'Проверка архива',
-      '<label>Выберите файл<input required type="file" name="archive" accept="' +
-        (native ? '*/*' : json ? '.json,application/json' : '.schoolbackup,application/octet-stream') +
-        '"></label>' +
-        (json
-          ? '<label>Название нового профиля<input required name="title" maxlength="48" value="Из копии"></label>'
-          : password()) +
-        '<p class="hint">Проверка ничего не меняет. Используйте только свои копии.</p>' +
+      'Проверка файла',
+      '<label>Резервная копия<input type="file" name="archive" required></label>' +
+        '<label hidden>Пароль архива<input type="password" name="password" autocomplete="off"></label>' +
+        '<label hidden>Название нового профиля<input name="title" maxlength="48" value="Из копии"></label>' +
         submit('Проверить'),
       async (f, report) => {
-        report('Проверяю файл…');
         const file = f.get('archive');
+        if (!file?.size || file.size > maxBytes) throw Error('Выберите файл до 128 МБ.');
+        const json = await isJson(file);
+        report('Проверяю файл…');
         let archive, summary;
         if (json) {
           if (!file?.size || file.size > maxBytes) throw Error('Выберите JSON до 128 МБ.');
@@ -148,9 +154,17 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
           'Копия проверена',
           (json ? '' : '<p>' + new Date(archive.created).toLocaleString('ru-RU') + '</p>') +
             preview(summary) +
-            '<p class="hint">Восстановленные профили будут добавлены отдельно. Ваши текущие данные сохранятся. Для выхода без изменений закройте окно.</p>' +
-            submit('Добавить профили · ' + summary.length),
+            '<p class="hint">По умолчанию копия открывается в новом профиле. Для выхода без изменений закройте окно.</p>' +
+            (json && replace
+              ? '<label>Куда восстановить<select name="destination"><option value="new">Новый профиль</option><option value="active">Заменить текущий профиль с сохранением предыдущей версии</option></select></label>'
+              : '') +
+            submit('Восстановить · ' + summary.length),
           async (_, progress) => {
+            if (json && replace && _.get('destination') === 'active') {
+              await replace(archive.profiles[0].meta.find(([k]) => k === 'live')[1].data);
+              sheet.close();
+              return;
+            }
             const { selected, added } = await restoreAll(archive, progress);
             screen(
               'Перенос завершён',
@@ -166,6 +180,24 @@ export function transferPanel({ modal, sheet, active, switchProfile }) {
         );
       },
     );
+    const input = sheet.querySelector('[name=archive]');
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      const json = await isJson(file);
+      if (input.files[0] !== file) return;
+      for (const [name, show] of [
+        ['password', !json],
+        ['title', json],
+      ]) {
+        const field = sheet.querySelector('[name=' + name + ']');
+        field.closest('label').hidden = !show;
+        field.required = show;
+      }
+    };
+  }
+  async function isJson(file) {
+    return !(await file.slice(0, 15).text()).startsWith('SchoolBackup/1\n');
   }
   home();
 }

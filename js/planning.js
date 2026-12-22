@@ -8,7 +8,7 @@ export function free(s, d, clock = local()) {
     last = school.at(-1),
     start = Math.max(
       minute(p.start),
-      last ? minute(last.end) + p.travel : 0,
+      last && !p.windows ? minute(last.end) + p.travel : 0,
       d === clock.date ? Math.ceil(clock.sec / 300) * 5 : 0,
     ),
     end = minute(p.end);
@@ -17,6 +17,13 @@ export function free(s, d, clock = local()) {
     .filter((x) => x.type === 'event' && x.date === d)
     .map((x) => [minute(x.start), minute(x.start) + x.minutes])
     .sort((a, b) => a[0] - b[0]);
+  if (p.windows && school.length) {
+    for (const l of school) busy.push([minute(l.start), minute(l.end)]);
+    busy.push([minute(school[0].start) - p.travel, minute(school[0].start)]);
+    busy.push([minute(last.end), minute(last.end) + p.travel]);
+  }
+  if (p.lunchStart && p.lunchEnd) busy.push([minute(p.lunchStart), minute(p.lunchEnd)]);
+  busy.sort((a, b) => a[0] - b[0]);
   const result = [];
   let cursor = start;
   for (const [a, b] of busy) {

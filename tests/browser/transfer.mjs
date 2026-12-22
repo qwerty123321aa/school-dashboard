@@ -188,7 +188,7 @@ try {
   console.log('PASS import preview, wrong password, multiple profiles, offline reopen', result);
   await hit(fresh, 'tab', 'settings');
   await hit(fresh, 'transfer');
-  await hit(fresh, 'archive-json');
+  await hit(fresh, 'archive-open');
   await fresh.locator('input[name=archive]').setInputFiles({
     name: 'one.json',
     mimeType: 'application/json',

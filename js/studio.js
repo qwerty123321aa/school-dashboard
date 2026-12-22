@@ -1,3 +1,4 @@
+import { native } from '../src/native/bridge.ts';
 import { visitGreetings } from './greetings.js';
 import { bindTaskGestures } from './task-gestures.js';
 import { finishTask, cancelButton, cancelCompletion, completed } from './completion.js';
@@ -306,6 +307,11 @@ export function studio(ctx) {
       state.next ? null : tomorrow(s, c.date),
       order,
     );
+    const nextTask = sort(all).find((task) => task.date <= c.date) || pending[0];
+    const reviews = [
+      ...(s.practice || []).filter((v) => v.kind === 'review'),
+      ...s.library.filter((v) => v.type === 'card'),
+    ].filter((v) => v.date <= c.date);
     const hour = Number(c.time.slice(0, 2));
     return (
       '<div class="sd-top"><div class="sd-date">' +
@@ -317,14 +323,6 @@ export function studio(ctx) {
       '</span>' +
       btn('tab', 'План недели ' + icon('arrow'), 'board', 'sd-all') +
       '</div>' +
-      (s.practice?.some((v) => v.kind === 'review' && v.date <= c.date)
-        ? btn(
-            'review-due',
-            'Повторить сегодня · ' + s.practice.filter((v) => v.kind === 'review' && v.date <= c.date).length,
-            '',
-            'plan-link',
-          )
-        : '') +
       '<div class="widgets">' +
       order
         .filter(
@@ -339,6 +337,19 @@ export function studio(ctx) {
             k +
             '">' +
             homeCards[k] +
+            (k === 'lesson' && (nextTask || reviews.length)
+              ? section(
+                  'Следующий шаг',
+                  nextTask
+                    ? btn(
+                        'task-plan',
+                        esc(nextTask.title) + ' · ' + dateText(nextTask.date),
+                        nextTask.id,
+                        'entry',
+                      )
+                    : btn('review-due', 'Повторить сегодня · ' + reviews.length, '', 'entry'),
+                )
+              : '') +
             (k === 'schedule' && hour >= 16 ? org.tomorrowCard() : '') +
             '</div>',
         )
@@ -522,7 +533,7 @@ export function studio(ctx) {
       cfg = data().exam[i],
       list = schoolTasks(records(), s),
       p = progress(list),
-      mocks = sort(of('mock').filter((r) => sub(r, s))),
+      mocks = sort(of('mock').filter((r) => sub(r, s) && (!r.examMode || r.examMode === cfg.mode))),
       series = mocks.map((r) => ({
         label: dateText(r.date),
         value: r.score,
@@ -534,14 +545,20 @@ export function studio(ctx) {
       quickChecks(list, i) +
       weeklyLine(cfg) +
       '<div class="numbers">' +
-      stat('Выполнено', p.done + '/' + p.total) +
-      stat('По плану', p.pct === null ? '—' : p.pct + '%') +
+      stat('Заданий выполнено', p.done + '/' + p.total) +
+      stat(
+        'Тем освоено',
+        cfg.topics.filter((t) => ['Изучено', 'Уверенно освоено'].includes(t.status)).length +
+          '/' +
+          cfg.topics.length,
+      ) +
       stat('Долги', list.filter((r) => due(r)).length) +
       '</div>' +
       section(
         'Экзамен',
         panel(
           '<div class="spread"><b>' +
+            (mocks.length ? 'Последний пробник · ' + mocks.at(-1).score + '/' + cfg.max + '<br>' : '') +
             showCount(cfg.date) +
             '</b><span>Цель · ' +
             (cfg.target ?? '—') +
@@ -743,7 +760,11 @@ export function studio(ctx) {
       }))
       .filter((_, i) => dates[i] <= currentDay);
     const subject = subjectFilter && subjects.includes(subjectFilter) ? subjectFilter : subjects[0],
-      mock = sort(of('mock').filter((r) => r.subject === subject && r.date <= currentDay));
+      mock = sort(
+        of('mock').filter(
+          (r) => r.subject === subject && (!r.examMode || r.examMode === data().mode) && r.date <= currentDay,
+        ),
+      );
     return (
       heading('Аналитика', 'Учебная нагрузка и результаты') +
       tabs(
@@ -757,9 +778,24 @@ export function studio(ctx) {
       ) +
       dateInput() +
       '<div class="numbers">' +
-      stat('Факт учёбы', fmtMin(sum('actual'))) +
-      stat('Экзамены', fmtMin(sum('ege'))) +
-      stat('План учёбы', fmtMin(sum('planned'))) +
+      btn(
+        'metric-details',
+        stat('Факт учёбы', fmtMin(sum('actual'))),
+        'actual|' + dates[0] + '|' + dates.at(-1),
+        'metric-detail',
+      ) +
+      btn(
+        'metric-details',
+        stat('Экзамены', fmtMin(sum('ege'))),
+        'ege|' + dates[0] + '|' + dates.at(-1),
+        'metric-detail',
+      ) +
+      btn(
+        'metric-details',
+        stat('План учёбы', fmtMin(sum('planned'))),
+        'planned|' + dates[0] + '|' + dates.at(-1),
+        'metric-detail',
+      ) +
       '</div>' +
       chart(series, Math.max(1, ...series.map((x) => x.value)), 'Записанное время') +
       section(
@@ -774,7 +810,7 @@ export function studio(ctx) {
       ) +
       (subjects.length
         ? section(
-            'Прогресс по предметам за всё время',
+            'Выполненные задания по предметам',
             subjects
               .map((s, i) => {
                 const p = progress(schoolTasks(records(), s));
@@ -968,6 +1004,7 @@ export function studio(ctx) {
           body: '',
           subject: t.subject,
           ege: t.ege,
+          sessionStart: t.start,
           minutes: ms / 60000,
         });
       }
@@ -996,7 +1033,7 @@ export function studio(ctx) {
     }
     const c = local(),
       key = c.date + c.time;
-    if (data().reminders && key !== lastReminder) {
+    if (!native && data().reminders && key !== lastReminder) {
       lastReminder = key;
       const event = of('event').find((r) => r.date === c.date && r.start === c.time);
       if (event) ctx.notify(event.title);
@@ -1230,6 +1267,30 @@ export function studio(ctx) {
         ctx.setDate(base.toISOString().slice(0, 10));
         break;
       }
+      case 'metric-details': {
+        const [kind, start, end] = x.split('|');
+        const entries = [];
+        for (let day = start; day <= end; day = add(day, 1)) {
+          if (kind === 'planned') {
+            for (const l of daily(data(), day).entries)
+              entries.push(esc(dateText(day) + ' · ' + l.name + ' · ' + l.start + '–' + l.end));
+          }
+          for (const r of records().filter(
+            (r) =>
+              r.date === day &&
+              (kind === 'planned'
+                ? r.type === 'event' && r.kind !== 'Личное'
+                : r.type === 'log' && r.date <= today() && (kind === 'actual' || r.ege)),
+          ))
+            entries.push(esc(dateText(day) + ' · ' + r.title + ' · ' + fmtMin(r.minutes)));
+        }
+        ctx.modal(
+          'Из чего сложилось время',
+          entries.map((v) => '<p>' + v + '</p>').join('') || empty('За период записей нет.'),
+          () => true,
+        );
+        break;
+      }
       case 'chart-point':
         button.closest('figure').querySelector('output').textContent = x;
         break;
@@ -1272,7 +1333,13 @@ export function studio(ctx) {
                 'required min="1" max="180"',
               )) +
             (x !== 'break'
-              ? select('subject', 'Предмет', ['', ...allSubjects(data())], '') +
+              ? '<label>Задание<select name="task"><option value="">Свободная сессия</option>' +
+                of('task')
+                  .filter((v) => !v.done)
+                  .map((v) => '<option value="' + esc(v.id) + '">' + esc(v.title) + '</option>')
+                  .join('') +
+                '</select></label>' +
+                select('subject', 'Предмет', ['', ...allSubjects(data())], '') +
                 '<label class="check"><input type="checkbox" name="ege">Подготовка к экзамену</label>'
               : '') +
             '<footer><button type="submit" class="primary">Начать</button></footer>',
@@ -1283,16 +1350,37 @@ export function studio(ctx) {
                   mode: x,
                   start: Date.now(),
                   ...(x === 'watch' ? {} : { minutes: Number(f.get('minutes')) }),
-                  subject: f.get('subject') || '',
-                  ege: f.has('ege'),
+                  taskId: f.get('task') || undefined,
+                  subject: n.records.find((r) => r.id === f.get('task'))?.subject || f.get('subject') || '',
+                  ege: n.records.find((r) => r.id === f.get('task'))?.ege || f.has('ege'),
                 }),
               x === 'watch' ? 'Запуск секундомера' : 'Запуск таймера',
             ),
         );
         break;
-      case 'focus-stop':
+      case 'focus-stop': {
+        const timer = data().timer;
         await stopFocus();
+        if (timer && timer.mode !== 'break') {
+          const task = of('task').find((r) => r.id === timer.taskId && !r.done);
+          ctx.modal(
+            'Итог сессии',
+            field('result', 'Что удалось сделать?', 'text', '', 'maxlength="400"') +
+              (task
+                ? select('outcome', 'Задание', ['Продолжить позже', 'Закончил'], 'Продолжить позже')
+                : '') +
+              save,
+            (f) =>
+              ctx.update((n) => {
+                const log = n.records.findLast((r) => r.type === 'log' && r.sessionStart === timer.start);
+                if (log) log.body = f.get('result').trim();
+                const target = n.records.find((r) => r.id === task?.id);
+                if (target && f.get('outcome') === 'Закончил') finishTask(n, target);
+              }, 'Итог концентрации'),
+          );
+        }
         break;
+      }
       default:
         return false;
     }

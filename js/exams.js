@@ -66,13 +66,16 @@ export function choose(s, f) {
   if (mode === 'Отключены') names = [];
   if (names.includes(catalogue[2]) && names.includes(catalogue[3]))
     throw Error('Выберите один уровень математики.');
+  for (const row of s.records) {
+    if (row.type === 'mock' && !row.examMode) row.examMode = all.find((v) => v.name === row.subject)?.mode;
+  }
   s.mode = mode;
   s.exam = names.map((name) => {
-    const prev = all.find((x) => x.name === name);
+    const prev = all.find((x) => x.name === name && x.mode === mode);
     if (!prev) return course(name, mode);
     return { ...prev, mode };
   });
-  s.archived = all.filter((x) => !names.includes(x.name));
+  s.archived = all.filter((x) => x.mode !== mode || !names.includes(x.name));
 }
 export function selectExams(c) {
   c.modal('Мои экзамены', examFields(c.data()) + save, (f) =>
@@ -120,6 +123,7 @@ export function configure(c, i) {
             for (const x of a)
               if (
                 x.subject === item.name &&
+                (!x.examMode || x.examMode === item.mode) &&
                 (x.ege || x.type === 'mock' || x.kind?.startsWith('Подготовка') || a !== n.records)
               )
                 x.subject = name;
@@ -129,7 +133,13 @@ export function configure(c, i) {
         if (name === catalogue[2] && item.max !== 5) throw Error('Для базовой математики шкала до 5.');
         if (
           [item.current, item.target].some((x) => x > item.max) ||
-          n.records.some((x) => x.type === 'mock' && x.subject === name && x.score > item.max)
+          n.records.some(
+            (x) =>
+              x.type === 'mock' &&
+              x.subject === name &&
+              (!x.examMode || x.examMode === item.mode) &&
+              x.score > item.max,
+          )
         )
           throw Error('Результат выше выбранной шкалы.');
         for (const k of ['date', 'source', 'priority']) item[k] = f.get(k);

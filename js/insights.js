@@ -30,6 +30,7 @@ export function remaining(s, r) {
 }
 export function distribute(s, start, count) {
   const list = open(s).sort((a, b) => a.date.localeCompare(b.date) || rank[a.priority] - rank[b.priority]);
+  const budgets = new Map();
   const end = add(start, count - 1),
     slots = [],
     events = [],
@@ -44,7 +45,15 @@ export function distribute(s, start, count) {
     for (const slot of slots) {
       if (length <= 0 || slot.date > limit) break;
       while (length > 0 && slot.b - slot.a >= Math.min(length, 15)) {
-        const minutes = Math.min(length, 45, slot.b - slot.a);
+        const budget =
+          budgets.get(slot.date) ??
+          (s.planning?.limit || 1440) -
+            s.records
+              .filter((v) => v.type === 'event' && v.date === slot.date && v.kind !== 'Личное')
+              .reduce((a, v) => a + v.minutes, 0);
+        if (budget < Math.min(length, 15)) break;
+        const minutes = Math.min(length, 45, slot.b - slot.a, budget);
+        budgets.set(slot.date, budget - minutes);
         events.push(event(r, { date: slot.date, start: hhmm(slot.a), minutes }));
         slot.a += minutes + 10;
         length -= minutes;
@@ -53,6 +62,46 @@ export function distribute(s, start, count) {
     if (length > 0) rest.push(r.title + ' · ' + fmtMin(length));
   }
   return { events, rest };
+}
+export function replan(c) {
+  const s = c.data(),
+    clock = local();
+  const openIds = new Set(open(s).map((t) => t.id));
+  const candidates = s.records.filter(
+    (r) =>
+      r.type === 'event' &&
+      openIds.has(r.taskId) &&
+      r.date === clock.date &&
+      minute(r.start) >= minute(clock.time),
+  );
+  const shadow = { ...s, records: s.records.filter((r) => !candidates.includes(r)) };
+  const plan = distribute(shadow, clock.date, 7);
+  const lines = (list) =>
+    list
+      .map(
+        (r) =>
+          '<p>' +
+          esc(dateText(r.date) + ' · ' + r.start + ' · ' + r.title + ' · ' + fmtMin(r.minutes)) +
+          '</p>',
+      )
+      .join('');
+  c.modal(
+    'Перестроить план',
+    section('Снять с сегодняшнего плана', lines(candidates) || empty('Нет блоков заданий.')) +
+      section('Новый план', lines(plan.events) || empty('Нет свободных блоков.')) +
+      (plan.rest.length ? section('Не помещается', empty(plan.rest.join(' / '))) : '') +
+      (candidates.length || plan.events.length ? save : ''),
+    () =>
+      c.update((n) => {
+        if (s !== c.data()) throw Error('План изменился. Откройте предварительный просмотр ещё раз.');
+        const remove = new Set(candidates.map((r) => r.id));
+        n.records = n.records.filter((r) => !remove.has(r.id));
+        for (const e of plan.events) {
+          if (conflicts(n, e)) throw Error('Время уже занято.');
+          n.records.push(e);
+        }
+      }, 'Перестроение плана'),
+  );
 }
 export function propose(c, days) {
   const s = c.data(),

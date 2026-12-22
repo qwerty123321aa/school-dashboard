@@ -163,7 +163,7 @@ export function checkV3(s, check, morning) {
   check(s.mode !== 'Отключены' || !s.exam.length);
   check(!(s.exam.some((c) => c.name === catalogue[2]) && s.exam.some((c) => c.name === catalogue[3])));
   const courses = [...s.exam, ...s.archived];
-  check(new Set(courses.map((v) => v.name)).size === courses.length);
+  check(new Set(courses.map((v) => JSON.stringify([v.mode, v.name]))).size === courses.length);
   for (const c of courses) {
     check(
       named(c.name) &&

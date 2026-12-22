@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const native = Capacitor.isNativePlatform();
 
@@ -53,4 +53,33 @@ export async function saveToDevice(name: string, file: Blob) {
     await remove();
     throw Error('Файл не отправлен. Проверьте свободное место и повторите сохранение.');
   }
+}
+
+type WidgetData = {
+  lessons: { name: string; room: string; start: number; end: number; time: string }[];
+  task: string;
+};
+const widget = registerPlugin<{ write(options: { json: string }): Promise<void> }>('SchoolWidget');
+export async function updateWidget(data: WidgetData) {
+  if (Capacitor.isPluginAvailable('SchoolWidget')) {
+    await widget.write({ json: JSON.stringify(data) });
+  }
+}
+export async function syncReminders(items: { at: number; title: string }[], profile: string) {
+  const { LocalNotifications: api } = await import('@capacitor/local-notifications');
+  if ((await api.checkPermissions()).display !== 'granted') return;
+  const wanted = items.map((r, i) => ({
+    id: 10000 + i,
+    title: r.title,
+    body: 'School Dashboard',
+    schedule: { at: new Date(r.at) },
+    extra: { profile, at: r.at },
+  }));
+  const existing = (await api.getPending()).notifications.filter((n) => n.id >= 10000 && n.id < 10048);
+  const equal = (a: (typeof existing)[number], b: (typeof wanted)[number]) =>
+    a.id === b.id && a.title === b.title && a.extra?.at === b.extra.at && a.extra?.profile === profile;
+  const remove = existing.filter((n) => !wanted.some((w) => equal(n, w)));
+  const create = wanted.filter((w) => !existing.some((n) => equal(n, w)));
+  if (remove.length) await api.cancel({ notifications: remove });
+  if (create.length) await api.schedule({ notifications: create });
 }

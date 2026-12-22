@@ -83,7 +83,10 @@ async function recognize(canvas, status, cols = 1, rows = 7, layout, state) {
     const { data } = await worker.recognize(input, {}, { text: true, blocks: true });
     if (grid) {
       const { text, flags, review } = resolveGrid(data, grid, layout.count, rows, layout.day, state);
-      if (text && canvas.isConnected) comparePhoto(canvas.closest('form'), canvas, review);
+      if (text && canvas.isConnected)
+        comparePhoto(canvas.closest('form'), canvas, review, (img) =>
+          recognize(img, status, 1, 1, { count: 0 }, state),
+        );
       status.textContent = flags.length
         ? 'Проверьте выделенные строки (' +
           flags.length +
@@ -194,6 +197,7 @@ export function importer(ctx, mode = 0, draft = {}) {
         .join('') +
       '</div>' +
       field('rotate', 'Наклон, °', 'range', 0, 'min="-15" max="15" step=".5"') +
+      field('perspective', 'Перспектива по ширине, %', 'range', 0, 'min="-35" max="35"') +
       field('contrast', 'Контраст', 'range', 130, 'min="70" max="250"') +
       btn('rotate', 'Повернуть 90°') +
       btn('ocr', 'Распознать', '', 'primary') +
@@ -359,6 +363,21 @@ export function importer(ctx, mode = 0, draft = {}) {
     c.rotate(((turn * 90 + Number(el.rotate.value)) * Math.PI) / 180);
     c.filter = 'grayscale(1) contrast(' + el.contrast.value + '%)';
     c.drawImage(image, -w / 2, -h / 2, w, h);
+    const skew = Number(el.perspective.value) / 100;
+    if (skew) {
+      const source = document.createElement('canvas');
+      source.width = canvas.width;
+      source.height = canvas.height;
+      source.getContext('2d').drawImage(canvas, 0, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.filter = 'none';
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      for (let y = 0; y < canvas.height; y++) {
+        const factor = 1 - Math.abs(skew) * (skew > 0 ? y / canvas.height : 1 - y / canvas.height);
+        const width = canvas.width * factor;
+        c.drawImage(source, (canvas.width - width) / 2, y, width, 1, 0, y, canvas.width, 1);
+      }
+    }
     const grid = el.mode.selectedIndex < 4 ? [0, 1, 5, 6][el.layout.selectedIndex] : 0;
     const overlay = $('#crop .grid-lines');
     overlay.hidden = !grid;

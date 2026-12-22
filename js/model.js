@@ -220,7 +220,8 @@ export function validate(s) {
               number(
                 r.score,
                 r.subject === 'Базовая математика' ? 1 : 0,
-                courses.find((c) => c.name === r.subject).max,
+                courses.find((c) => c.name === r.subject && (!r.examMode || c.mode === r.examMode))?.max ??
+                  -1,
               )
             );
           case 'note':

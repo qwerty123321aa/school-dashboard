@@ -1,3 +1,4 @@
+import { replan } from './insights.js';
 import { finishTask, reopenTask } from './completion.js';
 import { local, add, daily, minute, weekday } from './calendar.js';
 import { btn, esc, field, save, section, heading, panel, empty, dateText, fmtMin } from './ui.js';
@@ -17,7 +18,7 @@ export function organizer(c) {
       lesson = daily(s, d).entries[0],
       items = s.records.filter((x) => x.type === 'task' && !x.done && x.date === d);
     return section(
-      'Завтра',
+      'Собраться на завтра',
       panel(
         '<b>' +
           dateText(d) +
@@ -30,6 +31,13 @@ export function organizer(c) {
               hhmm(Math.max(0, minute(lesson.start) - prefs(s).travel))
             : 'Без уроков') +
           '</p>' +
+          '<details><summary>Расписание на завтра</summary>' +
+          daily(s, d)
+            .entries.map(
+              (l) => '<p>' + esc(l.start + ' · ' + l.name + (l.room ? ' · каб. ' + l.room : '')) + '</p>',
+            )
+            .join('') +
+          '</details>' +
           items.map((x) => btn('task-plan', esc(x.title), x.id, 'entry')).join('') +
           (s.bag?.date === d ? '<p>' + esc(s.bag.text) + '</p>' : '') +
           btn('bag', 'Что взять с собой'),
@@ -189,6 +197,7 @@ export function organizer(c) {
     return (
       heading('План недели', 'Рабочие окна и сроки') +
       '<div class="quick">' +
+      btn('replan', 'День пошёл не по плану') +
       btn('simulate', 'Репетиция недели', '', 'primary') +
       btn('availability', 'Часы и дорога') +
       btn('tab', 'Перенос на шкале', 'drag') +
@@ -564,19 +573,48 @@ export function organizer(c) {
         close();
         break;
       }
+      case 'replan': {
+        replan(c);
+        break;
+      }
       case 'availability': {
         const p = prefs(data());
         c.modal(
           'Часы планирования',
           field('start', 'Начинать не раньше', 'time', p.start, 'required') +
             field('end', 'Заканчивать до', 'time', p.end, 'required') +
+            '<label class="check"><input type="checkbox" name="windows" ' +
+            (p.windows ? 'checked' : '') +
+            '>Использовать утро и окна между уроками</label>' +
+            field('lunchStart', 'Начало отдыха', 'time', p.lunchStart || '') +
+            field('lunchEnd', 'Конец отдыха', 'time', p.lunchEnd || '') +
+            field(
+              'limit',
+              'Лимит запланированных занятий в день, мин',
+              'number',
+              p.limit || '',
+              'min="1" max="1440"',
+            ) +
             field('travel', 'Дорога в одну сторону, мин', 'number', p.travel, 'required min="0" max="240"') +
             save,
           (f) => {
+            if (
+              (f.get('lunchStart') || f.get('lunchEnd')) &&
+              !(f.get('lunchStart') && f.get('lunchStart') < f.get('lunchEnd'))
+            )
+              throw Error('Укажите начало и конец отдыха.');
             if (f.get('start') >= f.get('end')) throw Error('Проверьте границы времени.');
             return c.update(
               (n) =>
-                (n.planning = { start: f.get('start'), end: f.get('end'), travel: Number(f.get('travel')) }),
+                (n.planning = {
+                  limit: Number(f.get('limit')) || undefined,
+                  windows: f.has('windows'),
+                  lunchStart: f.get('lunchStart'),
+                  lunchEnd: f.get('lunchEnd'),
+                  start: f.get('start'),
+                  end: f.get('end'),
+                  travel: Number(f.get('travel')),
+                }),
               'Часы планирования',
             );
           },

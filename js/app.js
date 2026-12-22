@@ -1,3 +1,4 @@
+import { syncAgenda } from './native-agenda.js';
 import { attachTaskList } from '../src/components/TaskList.tsx';
 import { mountDaySlots } from '../src/components/DaySlots.tsx';
 import { native, connect, alertNow, allowNotifications } from '../src/native/bridge.ts';
@@ -164,6 +165,7 @@ function theme() {
     chosen = local().date;
   }
   subjects.splice(0, subjects.length, ...data.exam.map((x) => x.name));
+  document.documentElement.dataset.density = data.density || (data.compact ? 'Компактная' : 'Обычная');
   applyLook(data);
   const palette = variant(data);
   const light = palette === 'light';
@@ -532,7 +534,7 @@ function settings() {
       'Мои данные',
       preference('transfer', 'Перенос данных и полный архив', 'notes') +
         preference('export', 'Скачать резервную копию JSON', 'notes') +
-        preference('import', 'Импортировать JSON', 'plus') +
+        preference('school-year', 'Начать новый учебный год', 'week') +
         preference('backup', 'История резервных копий', 'clock') +
         preference('reset', 'Очистить данные профиля', 'settings', '', true),
     ) +
@@ -544,6 +546,7 @@ function settings() {
 function render() {
   if (page === 'exam' && data.mode === 'Отключены') page = 'home';
   theme();
+  syncAgenda(data, profile, error);
   const c = local(),
     s = state(data, c);
   signature = key(c, s);
@@ -707,6 +710,7 @@ function tick(notify = true) {
 function resume() {
   clearInterval(timer);
   if (!document.hidden) {
+    if (data) syncAgenda(data, profile, error);
     tick(false);
     timer = setInterval(tick, 1000);
   }
@@ -906,9 +910,12 @@ function editBells() {
 function design() {
   modal(
     'Текст и управление',
-    '<label class="check"><input type="checkbox" name="compact" ' +
-      (data.compact ? 'checked' : '') +
-      '>Компактные строки</label>' +
+    select(
+      'density',
+      'Плотность интерфейса',
+      ['Компактная', 'Обычная', 'Крупная'],
+      data.density || (data.compact ? 'Компактная' : 'Обычная'),
+    ) +
       select('font', 'Шрифт', ['Manrope', 'Системный', 'Georgia'], data.font) +
       field('scale', 'Размер текста, %', 'range', data.scale, 'min="90" max="130" step="5"') +
       '<label class="check"><input name="haptic" type="checkbox" ' +
@@ -917,7 +924,8 @@ function design() {
       save,
     (f) =>
       update((n) => {
-        n.compact = f.has('compact');
+        n.density = f.get('density');
+        n.compact = n.density === 'Компактная';
         n.font = f.get('font');
         n.scale = +f.get('scale');
         n.haptic = f.has('haptic');
@@ -1013,7 +1021,7 @@ document.addEventListener('click', async (e) => {
     if (act === 'transfer') {
       if (pending) await pending;
       const { transferPanel } = await import('./transfer/panel.js');
-      transferPanel({ modal, sheet, active: profile, switchProfile });
+      transferPanel({ modal, sheet, active: profile, switchProfile, replace: data ? replace : null });
       return;
     }
     if (act === 'resume-setup') {
@@ -1044,6 +1052,15 @@ document.addEventListener('click', async (e) => {
         break;
       case 'day-editor':
         dayEditor(context, chosen, weekly(), mountDaySlots);
+        break;
+      case 'school-year':
+        modal(
+          'Новый учебный год',
+          '<p>Расписание, звонки и предметы будут скопированы в отдельный профиль. К оценкам и результатам предыдущего года можно вернуться через «Профили».</p>' +
+            field('year', 'Название нового профиля', 'text', '', 'required maxlength="48"') +
+            formSave,
+          (f) => createProfile(f.get('year'), true, data, true),
+        );
         break;
       case 'profiles':
         modal(

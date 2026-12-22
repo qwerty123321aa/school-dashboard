@@ -160,7 +160,7 @@ export function resolveGrid(data, grid, count, rows, day, s) {
 }
 
 // Keep the editable transcript in sync until the user switches to plain text.
-export function comparePhoto(form, source, rows) {
+export function comparePhoto(form, source, rows, retry) {
   const target = form.querySelector('.scan-review'),
     text = form.elements.source;
   target.replaceChildren();
@@ -203,6 +203,28 @@ export function comparePhoto(form, source, rows) {
       sync();
     };
     label.append(name, img, field);
+    if (retry) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Прочитать ячейку ещё раз';
+      button.onclick = async () => {
+        button.disabled = true;
+        const previous = field.value;
+        try {
+          const value = (await retry(img)).trim();
+          if (value && previous === field.value) {
+            field.value = value;
+            field.oninput();
+          }
+          button.textContent = value ? 'Повторить распознавание' : 'Текст не найден · повторить';
+        } catch {
+          button.textContent = 'Не удалось прочитать · повторить';
+        } finally {
+          button.disabled = false;
+        }
+      };
+      label.append(button);
+    }
     target.append(label);
   }
 }

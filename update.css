@@ -404,3 +404,12 @@ html[data-school='land'] #app > .screenhead h1 {
   min-width: 0;
   padding: 9px;
 }
+
+:root[data-density="Крупная"] :is(.entry,.list > *, .hub button,.timeline > *) { min-height: 4rem; padding-block: 1rem }
+:root[data-density="Компактная"] :is(.entry,.hub button) { padding-block:.45rem; min-height:44px }
+#app .widget .empty { padding:.65rem 1rem; min-height:0; text-align:start }
+#app .widget .empty::before { display:none }
+#app .hub { gap:.65rem }
+#app .hub button { border:1px solid color-mix(in srgb,var(--ink) 20%,transparent) }
+.metric-detail { padding:0; min-width:0; color:inherit; background:transparent }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important } }

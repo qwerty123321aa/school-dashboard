@@ -38,7 +38,22 @@ jobs:
           java-version: 21
           cache: gradle
       - run: pnpm exec cap sync android
-      - run: android/gradlew -p android --no-daemon testDebugUnitTest assembleDebug bundleRelease
+      - name: Build installable Android update
+        env:
+          SD_ANDROID_KEY: ${{ secrets.SD_ANDROID_KEY }}
+          SD_SIGN_PASSWORD: ${{ secrets.SD_ANDROID_PASSWORD }}
+        run: |
+          export SD_SIGN_PATH="$RUNNER_TEMP/school-release.p12"
+          trap 'rm -f "$SD_SIGN_PATH"' EXIT
+          umask 077
+          echo "$SD_ANDROID_KEY" | base64 -d > "$SD_SIGN_PATH"
+          test -s "$SD_SIGN_PATH"
+          android/gradlew -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: Verify debug signature and embedded web files
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
@@ -53,7 +68,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: android-unsigned-bundle
+          name: android-release-bundle
           path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 7

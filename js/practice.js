@@ -48,6 +48,20 @@ export function practice(c) {
             ),
           )
         : '') +
+      (type === 'review'
+        ? section(
+            'Повторить сегодня',
+            [
+              ...items
+                .filter((v) => v.date <= local().date)
+                .map((v) => btn('practice-open', esc(v.title), v.id, 'entry')),
+              ...c
+                .data()
+                .library.filter((v) => v.type === 'card' && v.date <= local().date)
+                .map((v) => btn('flip-card', esc(v.title), v.id, 'entry')),
+            ].join('') || empty('Всё повторено.'),
+          )
+        : '') +
       section(
         mode,
         items.length

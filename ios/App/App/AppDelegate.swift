@@ -42,3 +42,30 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return config
     }
 }
+
+import WidgetKit
+
+final class DashboardController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(SchoolWidgetPlugin())
+    }
+}
+
+@objc(SchoolWidgetPlugin)
+final class SchoolWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "SchoolWidgetPlugin"
+    let jsName = "SchoolWidget"
+    let pluginMethods = [CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise)]
+    @objc func write(_ call: CAPPluginCall) {
+        guard let json = call.getString("json"),
+              let store = UserDefaults(suiteName: "group.io.github.qwerty123321aa.schooldashboard") else {
+            call.reject("Не удалось обновить виджет")
+            return
+        }
+        if store.string(forKey: "agenda") != json {
+            store.set(json, forKey: "agenda")
+            WidgetCenter.shared.reloadTimelines(ofKind: "StudyWidget")
+        }
+        call.resolve()
+    }
+}

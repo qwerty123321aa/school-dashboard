@@ -248,6 +248,11 @@ export function editor(ctx, type, id = '', preset = {}) {
       date: f.get('date'),
       body: f.get('body').trim(),
     };
+    if (type === 'mock')
+      item.examMode =
+        item.subject === old?.subject && old.examMode
+          ? old.examMode
+          : s.exam.find((v) => v.name === item.subject)?.mode;
     if (type === 'grade' || type === 'mock') {
       item.score = Number(f.get('score'));
       item.title = type === 'grade' ? 'Оценка · ' + item.subject : 'Пробник · ' + item.subject;
