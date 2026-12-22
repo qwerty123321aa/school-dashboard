@@ -1,3 +1,4 @@
+import { androidUpdates, updatePanel, autoCheck } from './android-updates.js';
 import { syncAgenda } from './native-agenda.js';
 import { attachTaskList } from '../src/components/TaskList.tsx';
 import { mountDaySlots } from '../src/components/DaySlots.tsx';
@@ -525,6 +526,9 @@ function planner(isBells, c, tools = '') {
     '</div>'
   );
 }
+function updateUI() {
+  return { sheet, modal, esc, ready: async () => { if (pending) await pending; if (blocked) throw Error('Откройте приложение заново.'); } };
+}
 function settings() {
   const block = (name, body) =>
     '<section class="land-block"><h2>' + name + '</h2><div class="land-options">' + body + '</div></section>';
@@ -553,6 +557,7 @@ function settings() {
         preference('alerts', 'Звонки · ' + (data.alerts ? 'включены' : 'выключены'), 'bell') +
         preference('reminders', 'Напоминания · ' + (data.reminders ? 'включены' : 'выключены'), 'clock'),
     ) +
+    (androidUpdates ? block('Версия приложения', preference('android-update', 'Обновления Android', 'bell')) : '') +
     block(
       'Мои данные',
       preference('transfer', 'Перенос данных и полный архив', 'notes') +
@@ -1035,6 +1040,7 @@ document.addEventListener('click', async (e) => {
   const { act, x } = button.dataset;
   try {
     if (data?.haptic) navigator.vibrate?.(9);
+    if (act === 'android-update' && androidUpdates) return updatePanel(updateUI());
     if (act === 'transfer') {
       if (pending) await pending;
       const { transferPanel } = await import('./transfer/panel.js');
@@ -1497,6 +1503,7 @@ async function boot() {
   window.addEventListener('pageshow', resume);
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', theme);
   if (native) {
+    autoCheck(updateUI(), toast);
     connect(
       (active) => (active ? resume() : clearInterval(timer)),
       () => {

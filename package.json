@@ -2,7 +2,7 @@
   "name": "school-dashboard",
   "type": "module",
   "private": true,
-  "version": "4.1.0-beta.1",
+  "version": "4.2.0",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -11,7 +11,7 @@
     "build": "pnpm typecheck && pnpm test && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:upgrade": "node tests/browser/upgrade.mjs",
-    "test:browser": "node tests/browser/transfer.mjs && node tests/browser/editors.mjs && node tests/browser/study.mjs",
+    "test:browser": "node tests/browser/transfer.mjs && node tests/browser/editors.mjs && node tests/browser/study.mjs && node tests/browser/updates.mjs",
     "mobile:sync": "pnpm build && cap sync"
   },
   "dependencies": {

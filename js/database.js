@@ -173,3 +173,19 @@ export async function recoverFromFile(snapshot) {
   });
   channel?.postMessage('recovered');
 }
+
+// Keep the most recent pre-install snapshot pinned until the next successful checkpoint.
+export async function checkpointUpdate(version, code) {
+  await transaction('readwrite', async (meta, copies) => {
+    const cur = await request(meta.get('live'));
+    if (!cur || cur.rev !== revision) throw Error('Профиль изменился. Откройте приложение заново.');
+    const last = await request(meta.get('android-checkpoint'));
+    const old = last && await request(copies.get(last.key));
+    if (old && last.code === code && last.rev === cur.rev) return;
+    if (old) copies.put({ ...old, pinned: false }, last.key);
+    const key = await request(copies.add({
+      at: Date.now(), pinned: true, title: 'Перед обновлением Android до ' + version, data: cur.data,
+    }));
+    meta.put({ key, code, rev: cur.rev }, 'android-checkpoint');
+  });
+}

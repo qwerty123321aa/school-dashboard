@@ -15,7 +15,7 @@ for (const path of (await readdir(dist, { recursive: true })).sort()) {
 const worker = await readFile('sw.js', 'utf8');
 const body = worker.slice(worker.indexOf("self.addEventListener('install'"));
 if (!body.startsWith('self.addEventListener')) throw Error('Missing service worker install handler');
-const version = '4.1-' + digest.update(body).digest('hex').slice(0, 16);
+const version = '4.2-' + digest.update(body).digest('hex').slice(0, 16);
 await writeFile(
   dist + 'sw.js',
   `const prefix='school-dash-'+self.registration.scope+'-',cache=prefix+'${version}';

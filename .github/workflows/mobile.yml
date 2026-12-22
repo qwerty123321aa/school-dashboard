@@ -1,5 +1,6 @@
 name: School Dashboard mobile checks
 on:
+  workflow_dispatch:
   push:
     branches: [develop-4.0]
 
@@ -74,7 +75,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  publish:
+    needs: android
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[android-release]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release-apk
+      - name: Publish verified Android package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mv app-release.apk School-Dashboard.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$tools" verify --print-certs School-Dashboard.apk > signature.txt
+          grep -F 'certificate SHA-256 digest: 518ab97e05df0bced28bbacfde2150d7ddb6c9ac7d512c89a1b7e97dc7fd155a' signature.txt
+          pkg=$("$(dirname "$tools")/aapt" dump badging School-Dashboard.apk | sed -n '1p')
+          version=$(echo "$pkg" | cut -d"'" -f6)
+          code=$(echo "$pkg" | cut -d"'" -f4)
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          [[ "$code" == "$((GITHUB_RUN_NUMBER + 1000))" ]]
+          [[ "$(echo "$pkg" | cut -d"'" -f2)" == io.github.qwerty123321aa.schooldashboard ]]
+          gh release create "android-$version-$code" School-Dashboard.apk --target "$GITHUB_SHA" --title "School Dashboard $version · Android" --notes-file docs/android-release.txt --latest
+
   ios:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 35
     steps:

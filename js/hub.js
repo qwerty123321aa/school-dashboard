@@ -117,12 +117,13 @@ export function extraPage(s, page) {
     );
   if (page === 'about')
     return (
-      '<div class="about"><img src="./icons/clock-light-192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>4.1 · бета</p>' +
+      '<div class="about"><img src="./icons/clock-light-192.png" width="82" height="82" alt=""><h1>School Dashboard</h1><p>4.2</p>' +
       btn('share', 'Поделиться приложением') +
       '</div>' +
       section(
         'Журнал обновлений',
         [
+          ['4.2', 'Обновления Android через GitHub с проверкой подписи и копией профиля.'],
           ['4.1 · бета', 'План дня, итоги концентрации, очередь повторения и виджеты телефона.'],
           ['4.0 · разработка', 'Полный зашифрованный архив и перенос в отдельные профили.'],
           ['3.9.2', 'Вернули исходные часы и адаптировали цвета для светлого фона.'],
