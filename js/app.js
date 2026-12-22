@@ -5,7 +5,7 @@ import { exchange, bindLessons, dayEditor } from './day-edit.js';
 import { avatar, identity, editPhoto } from './portrait.js';
 import { paintEnergy, bindLandscape } from './energy.js';
 import { paintTime } from './faces.js';
-import { template, even, setZone, ZONE } from './calendar.js';
+import { preventNewOverlaps, template, even, setZone, ZONE } from './calendar.js';
 import { subjects } from './model.js';
 import { blank } from './schema.js';
 import { onboarding } from './setup.js';
@@ -123,6 +123,7 @@ async function update(fn, title) {
   fn(n);
   const change = scheduleHistory(data, n);
   if (change) {
+    preventNewOverlaps(data, n);
     await resolveScheduleMoves(baseline, n);
     if (baseline !== data) throw Error('Расписание успело измениться. Повторите правку.');
     n.history.push({ at: Date.now(), title: change.slice(0, 500) });

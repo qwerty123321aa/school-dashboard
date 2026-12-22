@@ -130,7 +130,10 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     (async () => {
       const c = await caches.open(cache),
-        hit = await c.match(r);
+        // Only app-owned static resources. Vite serves them with Vary: Origin.
+        hit = await c.match(r, {
+          ignoreVary: files.includes('./' + r.url.slice(self.registration.scope.length)),
+        });
       if (hit) return hit;
       if (r.mode === 'navigate') return (await c.match('./index.html')) || fetch(r);
       const response = await fetch(r);

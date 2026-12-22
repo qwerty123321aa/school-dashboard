@@ -1,7 +1,7 @@
 import { blocks } from './blocks.js';
 import { hhmm } from './planning.js';
 import { field, btn, select } from './ui.js';
-import { days, weekday, add, minute, template, validBells } from './calendar.js';
+import { days, weekday, sameWeek, minute, template, validBells } from './calendar.js';
 import { changes } from './parse.js';
 import { review } from './importer.js';
 
@@ -48,7 +48,7 @@ export function manual(c, onlyTime = false, from = c.date(), drafts = new Map())
       remember();
       const diff = [];
       for (const [day, inputs] of drafts) {
-        const date = add(from, day - w);
+        const date = sameWeek(from, day);
         const base = template(s, date);
         const times = [];
         inputs.forEach(({ start: a, end: b, subject, room }, i) => {
@@ -86,7 +86,7 @@ export function manual(c, onlyTime = false, from = c.date(), drafts = new Map())
     );
   form.elements.day.onchange = () => {
     remember();
-    manual(c, onlyTime, add(from, form.elements.day.selectedIndex - w), drafts);
+    manual(c, onlyTime, sameWeek(from, form.elements.day.selectedIndex), drafts);
   };
   const append = () => container.insertAdjacentHTML('beforeend', line(container.children.length));
   form.querySelector('[data-act=manual-line]').onclick = append;

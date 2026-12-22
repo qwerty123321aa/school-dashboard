@@ -1,5 +1,16 @@
 import { hhmm } from './planning.js';
-import { days, short, weekday, add, template, minute, validBells, lessons, bells } from './calendar.js';
+import {
+  days,
+  short,
+  weekday,
+  add,
+  sameWeek,
+  template,
+  minute,
+  validBells,
+  lessons,
+  bells,
+} from './calendar.js';
 
 export const key = (v) =>
   v
@@ -182,7 +193,7 @@ export function changes(s, rows, { scope, from, to, mode, generate }) {
   for (const row of rows) {
     const ds =
       scope === 2 && row.day >= 0
-        ? [add(from, (row.day - weekday(from) + 7) % 7)]
+        ? [sameWeek(from, row.day)]
         : dates.filter((d) => row.day < 0 || weekday(d) === row.day);
     for (const d of ds) {
       const w = weekday(d),

@@ -1,5 +1,5 @@
 import { btn, esc, select, field, empty } from './ui.js';
-import { validDate, add, weekday, days } from './calendar.js';
+import { even, validDate, add, weekday, days } from './calendar.js';
 import { dayIndex, modes, scopes, parse, changes, table } from './parse.js';
 import { validate } from './model.js';
 const $ = (s) => document.querySelector('#sheet ' + s);
@@ -301,7 +301,14 @@ export function importer(ctx, mode = 0, draft = {}) {
               ? 'Пример «2 каб. 304». '
               : 'Пример «2 Физика 6». ') +
       (el.scope.selectedIndex === 2
-        ? 'Без дня используется ' + days[weekday(el.from.value || from)] + '. '
+        ? (ctx.data().alternate
+            ? 'Шаблон по выбранной дате — ' +
+              (even(el.from.value || from) ? 'чётная' : 'нечётная') +
+              ' неделя. '
+            : '') +
+          'Без дня используется ' +
+          days[weekday(el.from.value || from)] +
+          '. '
         : '') +
       'Пропуски не удаляют уроки. Для удаления напишите «2 отмена». Укажите время для новых интервалов.';
   }
