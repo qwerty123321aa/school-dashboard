@@ -350,7 +350,7 @@ export function studio(ctx) {
       '</div>'
     );
   }
-  function tasks() {
+  function tasks(taskRows) {
     const all = of('task'),
       d = ctx.date(),
       ts = [
@@ -432,12 +432,12 @@ export function studio(ctx) {
           monthGrid(d, (k) => filtered.filter((r) => r.date === k).length, 'pick-date') +
           section(
             dateText(d),
-            rows(
+            taskRows(
               filtered.filter((r) => r.date === d),
               'На выбранную дату заданий нет.',
             ),
           )
-        : rows(
+        : taskRows(
             taskFilter === 'Архив' ? filtered.slice(0, archiveLimit) : filtered,
             query
               ? 'Попробуйте другой запрос.'
@@ -892,7 +892,7 @@ export function studio(ctx) {
         : '')
     );
   }
-  function view(page) {
+  function view(page, taskRows = rows) {
     if (lastPage !== page) {
       query = '';
       subjectFilter = '';
@@ -908,7 +908,7 @@ export function studio(ctx) {
       case 'practice':
         return lab.view();
       case 'tasks':
-        return tasks();
+        return tasks(taskRows);
       case 'exam':
         return exam();
 

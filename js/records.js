@@ -1,3 +1,4 @@
+import { taskPresentation } from '../src/features/tasks/presentation.ts';
 import { finishTask, cancelButton } from './completion.js';
 import { fileRead, fileField } from './library.js';
 import { local, daily, minute, add } from './calendar.js';
@@ -31,10 +32,7 @@ export function allSubjects(s) {
 }
 export function row(r) {
   if (r.type === 'task') {
-    const late = !r.done && r.date < local().date;
-    const meta = [r.kind, r.tags, !r.done && r.percent ? r.percent + '%' : ''].filter(Boolean).join(' · ');
-    const when =
-      (r.done ? 'Выполнено · ' : late ? 'Просрочено · ' : '') + dateText(r.done ? r.finished : r.date);
+    const { when, meta, className } = taskPresentation(r, local().date);
     return btn(
       'record',
       '<span><span class="task-meta"><b>' +
@@ -46,12 +44,11 @@ export function row(r) {
         esc(r.title) +
         '</strong><small>' +
         esc(meta) +
-        (r.priority === 'Высокий' && !r.done ? ' · Высокий приоритет' : '') +
         '</small></span><b>' +
         (r.done ? '✓' : '›') +
         '</b>',
       r.id,
-      'entry land-task' + (late ? ' late' : '') + (r.done ? ' finished' : ''),
+      className,
     );
   }
   const secondary = [

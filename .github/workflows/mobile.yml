@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-develop-4
+  group: mobile-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,8 +36,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - run: pnpm exec cap sync android
       - run: android/gradlew -p android --no-daemon testDebugUnitTest assembleDebug bundleRelease
+      - name: Verify debug signature and embedded web files
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$BUILD_TOOLS" verify "$APK"
+          node scripts/check-bundle.mjs "$APK" android/app/build/outputs/bundle/release/*.aab
       - uses: actions/upload-artifact@v4
         with:
           name: android-test-apk
@@ -52,7 +59,6 @@ jobs:
           retention-days: 7
 
   ios:
-    needs: android
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -71,9 +77,11 @@ jobs:
           xcodebuild -version
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build
+          node scripts/check-bundle.mjs build/sim/Build/Products/Debug-iphonesimulator/App.app
           ditto -c -k --keepParent build/sim/Build/Products/Debug-iphonesimulator/App.app School-simulator.zip
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+          node scripts/check-bundle.mjs build/device/Build/Products/Release-iphoneos/App.app
       - uses: actions/upload-artifact@v4
         with:
           name: ios-simulator

@@ -1,3 +1,5 @@
+import { attachTaskList } from '../src/components/TaskList.tsx';
+import { mountDaySlots } from '../src/components/DaySlots.tsx';
 import { native, connect, alertNow, allowNotifications } from '../src/native/bridge.ts';
 import { download } from './share.js';
 import { attachHeader } from '../src/components/Masthead.tsx';
@@ -56,6 +58,7 @@ const app = $('#app'),
   nav = $('#nav'),
   renderTabs = attachNavigation(nav),
   renderHeader = attachHeader(),
+  taskList = attachTaskList(),
   sheet = $('#sheet');
 let revertLatest;
 async function undoable(fn, title, message, label = 'Отменить', action = 'undo-latest') {
@@ -553,8 +556,9 @@ function render() {
           ? features.calendar((tools) => planner(false, c, tools))
           : page === 'bells'
             ? planner(true, c)
-            : features.view(page);
+            : features.view(page, taskList.placeholder);
   app.innerHTML = screen;
+  taskList.mount(app);
   renderHeader(app, { time: c.time, name: profileName(), portrait: data.portrait });
   if (page !== 'focus' || !data.timer) document.documentElement.removeAttribute('data-controls');
   if (page === 'focus') paintEnergy(data.timer);
@@ -1039,7 +1043,7 @@ document.addEventListener('click', async (e) => {
         }
         break;
       case 'day-editor':
-        dayEditor(context, chosen, weekly());
+        dayEditor(context, chosen, weekly(), mountDaySlots);
         break;
       case 'profiles':
         modal(

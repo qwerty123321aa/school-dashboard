@@ -1,7 +1,7 @@
 import { blocks } from './blocks.js';
 import { add, bells, lessons, validBells, minute, weekday, template, days, validDate } from './calendar.js';
 import { hhmm } from './planning.js';
-import { esc, field, btn, save, dateText } from './ui.js';
+import { esc, field, save, dateText } from './ui.js';
 
 export function exchange(list, i, j) {
   if (!list[i] || j < 0 || i === j || !Number.isInteger(j)) throw Error('Выберите другой урок.');
@@ -22,7 +22,7 @@ export function readDay(f) {
   });
   return { items, intervals };
 }
-export function dayEditor(c, d, weekly) {
+export function dayEditor(c, d, weekly, mountSlots) {
   const s = c.data(),
     w = weekday(d),
     v = template(s, d);
@@ -35,25 +35,6 @@ export function dayEditor(c, d, weekly) {
         .map((r) => r.name),
     ),
   ].sort();
-  const row = (item, slot) => {
-    const [start, end] = slot.split('-');
-    return (
-      '<fieldset class="slot-form"><legend></legend><div class="slot-pair">' +
-      field(
-        'subject',
-        'Предмет',
-        'text',
-        item?.name || '',
-        'list="subject-choices" placeholder="Свободно" maxlength="70"',
-      ) +
-      field('room', 'Кабинет', 'text', item?.room || '', 'maxlength="40"') +
-      '</div><div class="slot-times">' +
-      field('start', 'Начало', 'time', start, 'required') +
-      field('end', 'Конец', 'time', end, 'required') +
-      '<button type="button" class="cut-slot" aria-label="Удалить интервал">×</button></div></fieldset>'
-    );
-  };
-  const fill = (a, b) => b.map((t, i) => row(a[i], t)).join('');
   const mode = weekly
     ? days[w] + (s.alternate ? ' · недели той же чётности' : ' · каждую неделю')
     : dateText(d) + ' · только эта дата';
@@ -69,7 +50,6 @@ export function dayEditor(c, d, weekly) {
       names.map((n) => '<option value="' + esc(n) + '">').join('') +
       '</datalist>' +
       '<div id="slot-list">' +
-      fill(fromTemplate, rings) +
       '</div><button class="append-slot" type="button">＋ Добавить интервал</button>' +
       (!weekly
         ? '<label class="check"><input type="checkbox" name="school" ' +
@@ -102,40 +82,21 @@ export function dayEditor(c, d, weekly) {
   );
   const form = document.querySelector('#sheet form'),
     list = form.querySelector('#slot-list');
-  const renumber = () => {
-    list.querySelector('.check')?.remove();
-    list.querySelectorAll('legend').forEach((el, i) => (el.textContent = 'Урок ' + (i + 1)));
-    if (!list.children.length && rings.length)
-      list.innerHTML =
-        '<label class="check"><input type="checkbox" name="clear">Удалить все интервалы этого дня</label>';
-  };
-  renumber();
-  list.onclick = (e) => {
-    if (e.target.closest('.cut-slot')) {
-      e.target.closest('fieldset').remove();
-      renumber();
-    }
-  };
-  const append = (focus = false) => {
-    const end = [...list.querySelectorAll('[name=end]')].at(-1)?.value;
-    const duration = ['Вуз', 'Колледж'].includes(s.level) ? 90 : 40;
-    const start = end ? minute(end) + 10 : minute(first);
-    list.insertAdjacentHTML(
-      'beforeend',
-      row(null, start + duration < 1440 ? hhmm(start) + '-' + hhmm(start + duration) : '-'),
-    );
-    renumber();
-    if (focus) list.lastElementChild.querySelector('input').focus();
-  };
   const morning = !weekly && Object.hasOwn(s.morningDates, d) ? s.morningDates[d] : v.morning[w];
   const first = morning ? hhmm(minute(morning[2]) + 5) : s.shift === 'Вторая' ? '14:00' : '08:00';
+  const { append, load } = mountSlots(
+    list,
+    fromTemplate,
+    rings,
+    first,
+    ['Вуз', 'Колледж'].includes(s.level) ? 90 : 40,
+  );
   form.querySelector('.append-slot').onclick = () => append(true);
   blocks(form, list, s, append, first);
   form.querySelector('.load-day').onclick = () => {
     const date = form.elements.copy.value;
     if (!validDate(date)) return c.error(Error('Укажите дату образца.'));
-    list.innerHTML = fill(lessons(s, date), bells(s, date));
-    renumber();
+    load(lessons(s, date), bells(s, date));
     form.querySelector('details').open = false;
   };
 }
