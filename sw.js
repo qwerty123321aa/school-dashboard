@@ -96,6 +96,8 @@ async function activate() {
     if (!key.startsWith(prefix) || key === cache) continue;
     // The optional OCR distribution has the same assets in 3.0–3.9. Retain its offline downloads.
     if (
+      key.startsWith(prefix + '4.0-') ||
+      key === prefix + '4.0.0-transfer.1' ||
       key === prefix + '3.0.0' ||
       key === prefix + '3.1.0' ||
       key === prefix + '3.2.0' ||

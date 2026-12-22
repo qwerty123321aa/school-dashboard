@@ -1,7 +1,6 @@
 // Keep the bar mounted across page renders, including when a timer ticks.
 export function navigation(nav) {
   let drag,
-    model,
     skip = 0;
   const place = (target) => {
     if (!target || !target.offsetWidth) return;
@@ -80,16 +79,5 @@ export function navigation(nav) {
     if (drag) cancel();
   });
   window.addEventListener('blur', cancel);
-  return (markup, active) => {
-    if (model !== markup) {
-      nav.innerHTML = markup;
-      model = markup;
-      drag = null;
-    }
-    for (const item of nav.children) {
-      if (item.dataset.x === active) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
-    }
-    if (!drag) reset();
-  };
+  return reset;
 }

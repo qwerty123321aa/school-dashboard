@@ -14,7 +14,7 @@ export const btn = (action, title, x = '', cls = '') =>
   '">' +
   title +
   '</button>';
-const paths = {
+export const paths = {
   home: 'M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z',
   week: 'M4 6h16v15H4z M8 3v6m8-6v6M4 11h16',
   tasks: 'M6 4h13v17H5V4h3 M9 3h6v3H9z M8 13l2 2 5-5',

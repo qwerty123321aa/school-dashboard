@@ -1,4 +1,4 @@
-import { navigation } from './navigation.js';
+import { attachNavigation } from '../src/components/Navigation.tsx';
 import { schoolArt, schoolPicker, applySchool, schools } from './schools.js';
 import { resolveScheduleMoves } from './schedule-conflicts.js';
 import { exchange, bindLessons, dayEditor } from './day-edit.js';
@@ -39,7 +39,6 @@ import { studio } from './studio.js';
 import { esc, btn, icon, field, save as formSave } from './ui.js';
 const $ = (selector) => document.querySelector(selector);
 const dateTitle = (d) => label(d, { day: 'numeric', month: 'long' });
-const names = { home: 'Сегодня', week: 'Расписание', tasks: 'Задачи', exam: 'Экзамены', more: 'Ещё' };
 let data,
   pending = null,
   blocked = false;
@@ -52,7 +51,7 @@ let page = 'home',
   saveForm;
 const app = $('#app'),
   nav = $('#nav'),
-  renderTabs = navigation(nav),
+  renderTabs = attachNavigation(nav),
   sheet = $('#sheet');
 let revertLatest;
 async function undoable(fn, title, message, label = 'Отменить', action = 'undo-latest') {
@@ -572,7 +571,6 @@ function render() {
     const art = sticker(page);
     if (art) header.insertAdjacentHTML('beforeend', schoolArt(data.look?.school) || art);
   }
-  const active = Object.hasOwn(names, page) ? page : page === 'bells' ? 'week' : 'more';
   if (!data.ready)
     app
       .querySelector('.mast')
@@ -588,13 +586,7 @@ function render() {
         .replaceAll('урока', 'пары');
     }
   }
-  renderTabs(
-    Object.entries(names)
-      .filter(([k]) => k !== 'exam' || data.mode !== 'Отключены')
-      .map(([k, v]) => btn('tab', icon(k) + '<span>' + v + '</span>', k))
-      .join(''),
-    active,
-  );
+  renderTabs(page, data.mode !== 'Отключены');
   for (const b of app.querySelectorAll('button.iconbtn'))
     b.setAttribute(
       'aria-label',
@@ -1462,6 +1454,7 @@ async function boot() {
   document.addEventListener('visibilitychange', resume);
   window.addEventListener('pageshow', resume);
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', theme);
+  if (import.meta.env.DEV) return;
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('./sw.js')
