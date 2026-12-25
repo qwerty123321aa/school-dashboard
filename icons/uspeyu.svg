@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+  <title>Успею</title>
+  <rect width="256" height="256" rx="64" fill="#163FE5"/>
+  <g>
+    <path d="M58 50 161 97 120 159Z" fill="#60C6FF"/>
+    <path d="M13 107C48 110 86 130 116 142L166 84C190 56 216 55 243 70C215 76 201 104 181 129L116 211C89 179 56 133 13 107Z" fill="white"/>
+  </g>
+</svg>
